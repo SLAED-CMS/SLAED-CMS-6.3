@@ -29,8 +29,8 @@ final class ListPortionTest extends TestCase
     public function aSweepVisitsWhatItsListCounts(): void
     {
         $lists = $this->getParity();
-        $want = ['comments 1', 'comments 0', 'favorites', 'favorites found', 'privat', 'privat found', 'voting', 'voting found', 'queue', 'dead', 'dead found', 'account users',
-            'account found', 'account dead', 'account newuser', 'account oauthlist', 'search', 'search top'];
+        $want = ['comments 1', 'comments 0', 'favorites', 'favorites found', 'privat', 'privat found', 'voting', 'voting found', 'queue', 'dead', 'dead found', 'dead orphan',
+            'dead owned', 'account users', 'account found', 'account dead', 'account newuser', 'account oauthlist', 'search', 'search top'];
         foreach ($want as $name) $this->assertArrayHasKey($name, $lists, 'The probe did not measure '.$name);
         foreach ($lists as $name => [$count, $upto, $seen, $last]) {
             $this->assertSame($count, $seen, 'The sweep of '.$name.' visits another number of rows than the list counts');

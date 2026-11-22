@@ -536,14 +536,17 @@ function getQueueQuery(string $back): string {
 # The filter of the dead addresses as the request carries it, by the names Mail::getDeadScope() reads, and the query that keeps it
 function getDeadFilter(string $src = 'get'): array {
     $phase = getVar($src, 'phase', 'var');
+    $user = getVar($src, 'user', 'var');
     $chng = trim(getVar($src, 'chng'));
-    $keys = array_filter(['phase' => $phase, 'chng' => $chng], static fn($v) => $v !== '');
-    return ['phase' => $phase, 'chng' => $chng, 'base' => 'name=newsletter&op=dead'.($keys ? '&'.http_build_query($keys, '', '&', PHP_QUERY_RFC3986) : '')];
+    $keys = array_filter(['phase' => $phase, 'user' => $user, 'chng' => $chng], static fn($v) => $v !== '');
+    return ['phase' => $phase, 'user' => $user, 'chng' => $chng, 'base' => 'name=newsletter&op=dead'.($keys ? '&'.http_build_query($keys, '', '&', PHP_QUERY_RFC3986) : '')];
 }
 
-# The filter bar of the dead addresses: the phases their rows hold and a part of the address
+# The filter bar of the dead addresses: the phases their rows hold, an account holding the address and a part of it
 function getDeadSearch(array $flt): string {
     global $afile, $db, $tpl;
+    $owns = array_map(static fn(array $v): array => ['value_attr' => $v[0], 'label_text' => $v[1], 'is_selected' => $flt['user'] === $v[0]],
+        [['', _ALL], ['some', _YES], ['none', _NO]]);
     $opts = [['value_attr' => '', 'label_text' => _ALL, 'is_selected' => $flt['phase'] === '']];
     foreach ($db->getSqlRows($db->getSqlQuery('SELECT DISTINCT phase FROM '.PREFIX_DB.'_maildead WHERE phase != \'\' ORDER BY phase')) ?: [] as $row) {
         $opts[] = ['value_attr' => (string)$row['phase'], 'label_text' => (string)$row['phase'], 'is_selected' => $flt['phase'] === $row['phase']];
@@ -555,6 +558,7 @@ function getDeadSearch(array $flt): string {
         'hidden' => [['nameattr' => 'name', 'valueattr' => 'newsletter'], ['nameattr' => 'op', 'valueattr' => 'dead']],
         'fields' => [
             ['field_id' => 'sl-dead-phase', 'label' => _ERROR, 'name_attr' => 'phase', 'options' => $opts, 'is_now' => true],
+            ['field_id' => 'sl-dead-user', 'label' => _USER, 'name_attr' => 'user', 'options' => $owns, 'is_now' => true],
             ['field_id' => 'sl-dead-q', 'label' => _EMAIL, 'name_attr' => 'chng', 'itype' => 'search', 'value' => $flt['chng']],
         ],
     ]);
@@ -619,7 +623,7 @@ function dead(): void {
         'count' => $data['total'],
         'limit' => $data['limit'],
         'upto' => $data['upto'],
-        'reset_url' => ($flt['phase'] !== '' || $flt['chng'] !== '') ? $afile.'.php?name=newsletter&op=dead' : '',
+        'reset_url' => ($flt['phase'] !== '' || $flt['user'] !== '' || $flt['chng'] !== '') ? $afile.'.php?name=newsletter&op=dead' : '',
     ]);
     setFoot();
 }

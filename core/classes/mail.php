@@ -581,11 +581,19 @@ class Mail {
         return $out;
     }
 
-    # The dead addresses by phase and a part of the address for the list, its count and a sweep; the column compares bytes and keeps the local case, so both sides are lowered
+    # The SQL of an address column in the form filterDeadMail() stores, so a join meets the unique key of the registry; a Unicode domain misses its ASCII form
+    public static function getDeadForm(string $col): string {
+        $host = 'SUBSTRING_INDEX('.$col.', \'@\', -1)';
+        return 'CONCAT(LEFT('.$col.', CHAR_LENGTH('.$col.') - CHAR_LENGTH('.$host.')), LOWER('.$host.'))';
+    }
+
+    # The dead addresses by phase, by an account holding the address and by a part of it; the column compares bytes and keeps the local case, so a search lowers both sides
     public function getDeadScope(array $filt): array {
         $phase = mb_substr(trim((string)($filt['phase'] ?? '')), 0, 10, self::CHARSET);
         $find = mb_strtolower(trim((string)($filt['chng'] ?? '')), self::CHARSET);
-        $cond = [];
+        $user = $filt['user'] ?? '';
+        $owns = 'SELECT o.id FROM '.PREFIX_DB.'_users AS u JOIN '.PREFIX_DB.'_maildead AS o ON o.email = '.self::getDeadForm('u.email');
+        $cond = in_array($user, ['some', 'none'], true) ? ['id '.(($user === 'none') ? 'NOT IN' : 'IN').' ('.$owns.')'] : [];
         $pars = [];
         if ($phase !== '') {
             $cond[] = 'phase = :phase';

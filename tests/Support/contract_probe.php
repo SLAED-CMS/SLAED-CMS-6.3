@@ -1103,7 +1103,7 @@ function getProbeListParity(): array {
     $list = $mailer->getList([]);
     [$from, $where, $pars] = $mailer->getQueueScope([]);
     $out['lists']['queue'] = [$list['total'], $list['upto'], ...$walk('id', $from, $where, $pars, $list['upto'])];
-    foreach (['dead' => [], 'dead found' => ['chng' => '@']] as $name => $get) {
+    foreach (['dead' => [], 'dead found' => ['chng' => '@'], 'dead orphan' => ['user' => 'none'], 'dead owned' => ['user' => 'some']] as $name => $get) {
         $_GET = $get;
         $flt = getDeadFilter();
         $list = $mailer->getDeadList($flt);

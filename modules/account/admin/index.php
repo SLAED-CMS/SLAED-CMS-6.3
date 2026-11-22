@@ -76,8 +76,7 @@ function getAccountScope(string $op, string $src = 'get'): array {
     if ($chng !== '' && isset($cols[$search])) [$cond[], $pars['search'], $order] = ['u.'.$cols[$search].' LIKE :search', '%'.$chng.'%', 'u.'.$cols[$search].' ASC'];
     if ($chng !== '' && $search === 7) [$cond[], $pars['pts'], $order] = ['u.points >= :pts', intval($chng), 'u.id ASC'];
     [$mail, $seen, $deed, $pmax] = array_map(static fn(string $key): string => getVar($src, $key, 'var'), ['mail', 'seen', 'deed', 'pmax']);
-    $host = 'SUBSTRING_INDEX(u.email, \'@\', -1)';
-    $norm = 'CONCAT(LEFT(u.email, CHAR_LENGTH(u.email) - CHAR_LENGTH('.$host.')), LOWER('.$host.'))';
+    $norm = Mail::getDeadForm('u.email');
     $sums = $com->getAuthorCount('u.id').' + (SELECT COUNT(*) FROM '.PREFIX_DB.'_forum AS f WHERE f.uid = u.id)'
         .' + (SELECT COUNT(*) FROM '.PREFIX_DB.'_nodes AS n WHERE n.uid = u.id)';
     if ($mail === '1') $cond[] = 'EXISTS (SELECT 1 FROM '.PREFIX_DB.'_maildead AS m WHERE m.email = '.$norm.')';
