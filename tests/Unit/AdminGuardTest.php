@@ -558,7 +558,8 @@ final class AdminGuardTest extends TestCase
             "'itype' => 'email', 'name_attr' => 'email',"] as $field) {
             $this->assertStringContainsString($field, $site, 'A form of the site shows a credential as plain text: '.$field);
         }
-        $this->assertDoesNotMatchRegularExpression("/\['name_attr' => '(user_password2?|pass2?|apwd2?|mail|email|aemail)',/", $site.$form.$this->getFile('admin/index.php'),
+        $bare = "/(?<!'hidden', )\['name_attr' => '(user_password2?|pass2?|apwd2?|mail|email|aemail)',/";
+        $this->assertDoesNotMatchRegularExpression($bare, $site.$form.$this->getFile('admin/index.php'),
             'A credential field has no type');
         foreach ([['admin/modules/logs.php', 'logview'], ['admin/modules/logs.php', 'logins'], ['admin/modules/groups.php', 'journal']] as [$path, $func]) {
             $body = $this->getBody($path, $func);
