@@ -942,38 +942,43 @@ function passlost(): void {
     global $conf, $stop, $tpl;
     $code = getVar('get', 'code', 'text');
     $email = getVar('get', 'email', 'text');
-    if ($email) checkemail($email);
     if (!is_user()) {
+        $sets = ($email !== '' && $code !== '' && getPassUser($email, $code)) ? [['newpass', _PASSNEW], ['newpass2', _PASSNEW2]] : [];
+        if ($email !== '' && $code !== '' && !$sets) $stop[] = _ACCOUNT_LINKOLD;
         setHead([
             'title' => _PASSWORDLOST,
         ]);
-        $info = ($email) ? _PASSLOSP : _PASSLOSC;
-        $send = ($email) ? _SENDPASSWORD : _SEND;
-        $note = ($stop ? $tpl->getHtmlFrag('alert', ['is_warn' => true, 'messages' => (array)$stop]) : '').$tpl->getHtmlFrag('alert', ['is_warn' => false, 'text' => $info]);
-        $fields = $tpl->getHtmlFrag('form-field-row', [
-            'label_for' => 'f-email',
-            'label' => _EMAIL,
-            'field_html' => $tpl->getHtmlFrag('input', [
-                'itype' => 'email',
-                'name_attr' => 'email',
-                'input_id' => 'f-email',
-                'value_attr' => $email,
-                'maxlength_num' => 255,
-                'placeholder_text' => _EMAIL,
-                'is_required' => true,
-            ]),
-        ]);
-        if (!empty($email)) {
+        $note = ($stop ? $tpl->getHtmlFrag('alert', ['is_warn' => true, 'messages' => (array)$stop]) : '')
+            .$tpl->getHtmlFrag('alert', ['is_warn' => false, 'text' => $sets ? _ACCOUNT_PASSSET : _ACCOUNT_PASSASK]);
+        $fields = $tpl->getHtmlFrag('hidden', ['name_attr' => 'token', 'value_attr' => getSiteToken('account')]);
+        if ($sets) {
+            $fields .= $tpl->getHtmlFrag('hidden', ['name_attr' => 'email', 'value_attr' => $email]).$tpl->getHtmlFrag('hidden', ['name_attr' => 'code', 'value_attr' => $code]);
+            foreach ($sets as [$name, $label]) {
+                $fields .= $tpl->getHtmlFrag('form-field-row', [
+                    'label_for' => 'f-'.$name,
+                    'label' => $label,
+                    'field_html' => $tpl->getHtmlFrag('input', [
+                        'itype' => 'password',
+                        'name_attr' => $name,
+                        'input_id' => 'f-'.$name,
+                        'autocomplete_attr' => 'new-password',
+                        'maxlength_num' => 72,
+                        'placeholder_text' => $label,
+                        'is_required' => true,
+                    ]),
+                ]);
+            }
+        } else {
             $fields .= $tpl->getHtmlFrag('form-field-row', [
-                'label_for' => 'f-code',
-                'label' => _CONFIRMATIONCODE,
+                'label_for' => 'f-email',
+                'label' => _EMAIL,
                 'field_html' => $tpl->getHtmlFrag('input', [
-                    'itype' => 'text',
-                    'name_attr' => 'code',
-                    'input_id' => 'f-code',
-                    'value_attr' => $code ?: '',
-                    'maxlength_num' => 20,
-                    'placeholder_text' => _CONFIRMATIONCODE,
+                    'itype' => 'email',
+                    'name_attr' => 'email',
+                    'input_id' => 'f-email',
+                    'value_attr' => $email,
+                    'maxlength_num' => 255,
+                    'placeholder_text' => _EMAIL,
                     'is_required' => true,
                 ]),
             ]);
@@ -993,8 +998,9 @@ function passlost(): void {
             'level' => 1,
             'note_html' => $note,
             'action' => getSeoUrl(['name' => $conf['name']]),
-            'fields' => $tpl->getHtmlFrag('hidden', ['name_attr' => 'token', 'value_attr' => getSiteToken('account')]).$fields,
-            'submit' => $tpl->getHtmlFrag('form-submit', ['button_type' => 'submit', 'op' => 'passmail', 'label' => $send, 'icon_name' => 'send']),
+            'fields' => $fields,
+            'submit' => $tpl->getHtmlFrag('form-submit', ['button_type' => 'submit', 'op' => 'passmail', 'label' => $sets ? _SAVE : _SEND,
+                'icon_name' => $sets ? 'check-lg' : 'send']),
             'after_submit' => $after,
         ]);
         setFoot();
@@ -1022,57 +1028,53 @@ function getPassMatch(string $pass, string $hash): string {
     return '';
 }
 
+# The name, address and stored hash of the account a recovery link names, or none when its code is not of this hour or the last for that stored hash
+function getPassUser(string $email, string $code): array {
+    global $db;
+    if ($email === '' || $code === '') return [];
+    $row = $db->getSqlRow($db->getSqlQuery('SELECT name, email, password FROM '.PREFIX_DB.'_users WHERE email = :email', ['email' => $email]));
+    if (!$row) return [];
+    [$nick, $mail, $pass] = $row;
+    foreach ([0, 1] as $back) if (hash_equals(getPassCode($email, (string)$pass, $back), $code)) return [(string)$nick, (string)$mail, (string)$pass];
+    return [];
+}
+
 function passmail(): void {
     global $db, $conf, $stop, $tpl, $mailer;
     $email = getVar('post', 'email', 'text');
     $code = (string)getVar('post', 'code', 'text');
+    $back = getSeoUrl(['name' => $conf['name'], 'op' => 'passlost']);
+    $form = ctype_xdigit($code) ? getSeoUrl(['name' => $conf['name'], 'op' => 'passlost', 'code' => $code, 'email' => rawurlencode($email)]) : $back;
     if (!checkSitePost('account')) $stop[] = _ERROR;
     checkemail($email);
-    if (!$stop) {
-        $result = $db->getSqlQuery('SELECT name, email, password FROM '.PREFIX_DB.'_users WHERE email = :email', ['email' => $email]);
-        if ($db->getSqlRowCount($result) == 0) {
-            $stop = _NOUSERINFO;
-        } else {
-            [$nick, $mail, $pass] = $db->getSqlRow($result);
-        }
+    if ($stop) setRedirect($form, false, 302, implode(' ', (array)$stop), true);
+    if ($code !== '') {
+        $owner = getPassUser($email, $code);
+        if (!$owner) setRedirect($back, false, 302, _ACCOUNT_LINKOLD, true);
+        $newpass = getPassInput('newpass');
+        $rule = checkPassRule($newpass, getPassInput('newpass2'));
+        if ($rule !== '') setRedirect($form, false, 302, $rule, true);
+        [$nick, $mail] = $owner;
+        $db->getSqlQuery('UPDATE '.PREFIX_DB.'_users SET password = :password WHERE email = :email', ['password' => getPassHash($newpass), 'email' => $email]);
+        Captcha::clearLoginFailures('user', $nick);
+        $home = getPublicUrl(['name' => $conf['name']]);
+        $link = $tpl->getHtmlFrag('link', ['href' => $home, 'title' => $home, 'label_html' => $home]);
+        $message = getMailFrame(sprintf(_PASSESEND, $nick, $conf['sitename'], $nick, $link));
+        $mailer->addQueue(['kind' => 'account', 'email' => $mail, 'title' => $conf['sitename'].' - '._USERPASSWORD.' '.$nick, 'body' => $message, 'sender' => $conf['adminmail'],
+            'prio' => 3]);
+        setRedirect(getSeoUrl(['name' => $conf['name']]), false, 302, _ACCOUNT_PASSDONE);
     }
-    if (!$stop) {
-        $subpass = getPassCode($email, $pass);
-        if ($code !== '' && (hash_equals($subpass, $code) || hash_equals(getPassCode($email, $pass, 1), $code))) {
-            $newpass = getRandomString(max(12, intval($conf['users']['minpass'])));
-            $chash = getPassHash($newpass);
-            $db->getSqlQuery('UPDATE '.PREFIX_DB.'_users SET password = :password WHERE email = :email', ['password' => $chash, 'email' => $email]);
-            $link = $tpl->getHtmlFrag('link', [
-                'href' => getPublicUrl(['name' => $conf['name']]),
-                'title' => getPublicUrl(['name' => $conf['name']]),
-                'label_html' => getPublicUrl(['name' => $conf['name']]),
-            ]);
-            $subject = $conf['sitename'].' - '._USERPASSWORD.' '.$nick;
-            $message = getMailFrame(sprintf(_PASSSEND, $nick, $conf['sitename'], $nick, $newpass, $link));
-            $mailer->addQueue(['kind' => 'account', 'email' => $mail, 'title' => $subject, 'body' => $message, 'sender' => $conf['adminmail'], 'prio' => 3]);
-            setHead([
-                'title' => _PASSWORDLOST,
-            ]);
-            $meta = $tpl->getHtmlFrag('meta-refresh', ['url' => getSeoUrl(['name' => $conf['name']]), 'secs' => 10]);
-            echo $tpl->getHtmlFrag('title', ['title' => _PASSWORDLOST, 'is_level_one' => true])
-                .$tpl->getHtmlFrag('alert', ['is_warn' => false, 'text' => _USERPASSWORD.' '.$nick.' '._MAILED, 'meta' => $meta]);
-            setFoot();
-        } elseif (CaptchaStore::increment('pm:'.strtolower($email), 3600) > 3 || CaptchaStore::increment('pi:'.getIp(), 3600) > 10) {
-            setRedirect(getSeoUrl(['name' => $conf['name'], 'op' => 'passlost', 'email' => rawurlencode($email)]));
-        } else {
-            $link = $tpl->getHtmlFrag('link', [
-                'href' => getPublicUrl(['name' => $conf['name'], 'op' => 'passlost', 'code' => $subpass, 'email' => rawurlencode($email)]),
-                'title' => getPublicUrl(['name' => $conf['name'], 'op' => 'passlost', 'code' => $subpass, 'email' => rawurlencode($email)]),
-                'label_html' => getPublicUrl(['name' => $conf['name'], 'op' => 'passlost', 'code' => $subpass, 'email' => rawurlencode($email)]),
-            ]);
-            $subject = $conf['sitename'].' - '._CODEFOR.' '.$nick;
-            $message = getMailFrame(getTplLines([sprintf(_PASSCSEND, $nick, $conf['sitename'], $subpass, $link), _IFYOUDIDNOTASK], true, true));
-            $mailer->addQueue(['kind' => 'account', 'email' => $mail, 'title' => $subject, 'body' => $message, 'sender' => $conf['adminmail'], 'prio' => 3]);
-            setRedirect(getSeoUrl(['name' => $conf['name'], 'op' => 'passlost', 'email' => rawurlencode($email)]));
-        }
-    } else {
-        passlost();
+    $row = $db->getSqlRow($db->getSqlQuery('SELECT name, email, password FROM '.PREFIX_DB.'_users WHERE email = :email', ['email' => $email]));
+    $fresh = CaptchaStore::increment('pi:'.getIp(), 3600) <= 10;
+    if ($row && $fresh && CaptchaStore::increment('pm:'.strtolower($email), 3600) <= 3) {
+        [$nick, $mail, $pass] = $row;
+        $url = getPublicUrl(['name' => $conf['name'], 'op' => 'passlost', 'code' => getPassCode($email, (string)$pass), 'email' => rawurlencode($email)]);
+        $link = $tpl->getHtmlFrag('link', ['href' => $url, 'title' => $url, 'label_html' => $url]);
+        $message = getMailFrame(getTplLines([sprintf(_ACCOUNT_PASSLINK, $nick, $conf['sitename']), $link, _IFYOUDIDNOTASK], true, true));
+        $mailer->addQueue(['kind' => 'account', 'email' => $mail, 'title' => $conf['sitename'].' - '._PASSWORDLOST, 'body' => $message, 'sender' => $conf['adminmail'],
+            'prio' => 3]);
     }
+    setRedirect($back, false, 302, _ACCOUNT_LINKSENT);
 }
 
 function setUserLogin(int $uid, string $name, string $pass, int $blockon, string $theme, string $way = 'login'): void {

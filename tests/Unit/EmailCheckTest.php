@@ -75,7 +75,7 @@ final class EmailCheckTest extends TestCase
     {
         $code = (string)file_get_contents(dirname(__DIR__, 2).'/modules/account/index.php');
         $this->assertSame(1, preg_match('/function passmail\(\): void \{.*?\n\}\n/s', $code, $hit));
-        $this->assertSame(5, substr_count($hit[0], "'email' => rawurlencode(\$email)]"), 'PHP reads a bare plus of a query as a space');
+        $this->assertSame(2, substr_count($hit[0], "'email' => rawurlencode(\$email)]"), 'PHP reads a bare plus of a query as a space');
         $this->assertDoesNotMatchRegularExpression('/\'op\' => \'passlost\'[^\]]*\'email\' => \$email\]/', $hit[0]);
     }
 }
