@@ -20,7 +20,7 @@ final class SeoSemanticsValidationTest extends TestCase
         $this->assertStringContainsString('JSON_HEX_TAG', $source);
         $this->assertStringNotContainsString('<meta name="revisit-after"', $source);
         $this->assertStringNotContainsString('<meta name="rating"', $source);
-        $this->assertStringNotContainsString('<meta name="generator"', $source);
+        $this->assertStringContainsString("['name' => 'generator', 'content' => 'SLAED CMS']", $source);
     }
 
     public function testHeadFragmentsEscapeTextAndAttributeContexts(): void

@@ -1841,6 +1841,7 @@ function setHead(array $seo = []): void {
         if ($author !== '') $strmeta .= $tpl->getHtmlFrag('head-meta', ['name' => 'author', 'content' => $author]);
         if ($desc !== '') $strmeta .= $tpl->getHtmlFrag('head-meta', ['name' => 'description', 'content' => $desc]);
         $strmeta .= $tpl->getHtmlFrag('head-meta', ['name' => 'robots', 'content' => $seomap['robot']]);
+        $strmeta .= $tpl->getHtmlFrag('head-meta', ['name' => 'generator', 'content' => 'SLAED CMS']);
         $from = ['[homeurl]', '[site]', '[logo]', '[loc]', '[time]', '[mtime]', '[title]', '[desc]', '[img]', '[ctitle]', '[type]', '[url]', '[headline]', '[author]'];
         $raw = [$conf['homeurl'], $site, $logo, _LOCALE, $tiso, $miso, $title, $desc, $img, $ctitle, $type, $purl, $headline, $author];
         $gvars = array_combine($from, array_map('strval', $raw)) ?: [];
