@@ -39,7 +39,7 @@ function getForumSectionRow(array $val, string $mod, string $ulast): string {
         $topic_link = $open ? $tpl->getHtmlFrag('link', ['href' => $topic_href, 'title' => $val[17], 'label' => $tcut])
             : htmlspecialchars($tcut, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $topic = _TOPIC.': '.$topic_link;
-        $post = _POSTER.': '.(($val[18]) ? user_info($val[19], $val[23]) : $val[19]);
+        $post = _POSTER.': '.(($val[18]) ? user_info($val[19], $val[23]) : htmlspecialchars($val[19] ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
         $lid = ($val[20]) ? $val[20] : $val[9];
         $lpost = $open
             ? forumIcon(getSeoUrl(['name' => $conf['name'], 'op' => 'view', 'id' => $val[9], 'route' => $val[22], 'last' => 1]).'#'.$lid, _LASTMESSAGE, 'is_forum_jump')
@@ -330,8 +330,8 @@ function forum(): void {
                                     _LASTMESSAGE, 'is_forum_jump')
                                 : $tpl->getHtmlFrag('inline-badge', ['title_text' => _LASTMESSAGE, 'label' => '', 'is_forum_jump' => true]);
                             $ldata = _DATE.': '.format_time($ltime, _TIMESTRING);
-                            $post = ($nick) ? user_info($nick, $upath) : $uname.' ('._ANONYM.')';
-                            $lposter = ($luid) ? _POSTER.': '.user_info($lname, $lpath) : _POSTER.': '.$lname;
+                            $post = ($nick) ? user_info($nick, $upath) : htmlspecialchars($uname, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').' ('._ANONYM.')';
+                            $lposter = _POSTER.': '.(($luid) ? user_info($lname, $lpath) : htmlspecialchars($lname, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
                             $checkb = $ismod ? $tpl->getHtmlFrag('checkbox', ['name_attr' => 'id[]', 'value_attr' => (string)$id, 'is_check' => true,
                                 'input_attr' => 'aria-label="'.htmlspecialchars($title, ENT_QUOTES, 'UTF-8').'"']) : '';
                             $topicList .= ($view)

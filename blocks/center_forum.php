@@ -26,8 +26,8 @@ while ([$id, $uid, $uname, $title, $time, $comments, $counter, $luid, $lname, $l
         'href' => getSeoUrl(['name' => 'forum', 'op' => 'view', 'id' => $id, 'route' => $path, 'last' => 1]).'#'.$lpost, 'title' => $title,
         'mark_html' => $tflag ? $tpl->getHtmlFrag('inline-badge', ['title_text' => $title, 'label' => '', $tflag => true]) : '',
         'is_hidden' => $status <= 1 || $time > date('Y-m-d H:i:s'),
-        'author_html' => $uid ? user_info($uname, $upath) : $uname, 'replies' => $comments, 'views' => $counter,
-        'last_html' => $luid ? user_info($lname, $lpath, false) : $lname,
+        'author_html' => $uid ? user_info($uname, $upath) : htmlspecialchars($uname, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), 'replies' => $comments, 'views' => $counter,
+        'last_html' => $luid ? user_info($lname, $lpath, false) : htmlspecialchars($lname, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
     ];
 }
 $content = $tpl->getHtmlPart('forum-recent', ['rows' => $rows, 'author_label' => _POSTER, 'replies_label' => _REPLIES, 'views_label' => _VIEWS,

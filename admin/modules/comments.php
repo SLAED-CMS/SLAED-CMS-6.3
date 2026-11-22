@@ -80,7 +80,8 @@ function comments(): void {
         $stat = $val['status'];
         $nick = $val['nick'];
         $modlabel = getModuleTitle($cmod);
-        $post = $nick ? filterTextHighlight(user_info($nick, null), $chng) : filterTextHighlight($val['name'] ?: _ANONYM, $chng);
+        $post = $nick ? user_info($nick, null) : htmlspecialchars($val['name'] ?: _ANONYM, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $post = filterTextHighlight($post, $chng);
         $comment = trim(strip_tags((string)$prs->filterContent($val['body'], true, $cmod, 0, 'breaks')));
         $comment = cutstr($comment, 120);
         $comment = filterTextHighlight($comment, $chng);

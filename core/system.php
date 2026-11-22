@@ -4574,7 +4574,7 @@ function user_info(string $name, ?string $route, bool $icon = true): string {
             'label' => $name,
         ]);
     }
-    return $name;
+    return htmlspecialchars($name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
 # Write the live reply count into one forum topic, counted inside the statement and not moved by a delta, so a drifted topic comes back correct

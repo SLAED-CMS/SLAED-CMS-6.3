@@ -207,7 +207,7 @@ function getSearchLine(array $row, array $state, int $numb): string {
         $meta .= $tpl->getHtmlFrag('span', ['is_card_reads' => true, 'title' => _READS, 'text' => (string)$row['reads']]);
     }
     if ($row['post']) {
-        $pval = $row['nick'] ? user_info($row['nick'], $row['upath']) : ($row['user'] ?: _ANONYM);
+        $pval = $row['nick'] ? user_info($row['nick'], $row['upath']) : htmlspecialchars($row['user'] ?: _ANONYM, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $meta .= $tpl->getHtmlFrag('inline-badge', ['title_text' => _POSTEDBY, 'label_html' => $pval, 'is_media_post' => true]);
     }
     $aside = '';
