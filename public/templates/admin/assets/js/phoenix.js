@@ -231,12 +231,12 @@
                 }
                 return out;
             },
-            // The ground of the page: it plays over the page, then settles under the content; the dimming lies just under it
+            // The ground of the page: born under the content, it plays over the page, then settles; the dimming lies just under it
             ground: function () {
                 var one;
                 mid.classList.add('sl-phx-host');
                 offs.push(function () { mid.classList.remove('sl-phx-host'); });
-                one = kit.el('div', 'sl-phx-ground sl-phx-over', mid);
+                one = kit.el('div', 'sl-phx-ground', mid);
                 kit.veil = kit.el('div', 'sl-phx-veil', mid, one);
                 return one;
             }

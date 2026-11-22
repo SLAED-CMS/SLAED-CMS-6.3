@@ -126,6 +126,12 @@
   isolation: isolate;
 }
 
+/* While the scene plays over the page its host rises over what follows it, the debug panel and the floating menu */
+.sl-phx-host:has(> .sl-phx-over) {
+  position: relative;
+  z-index: var(--sl-z-popover);
+}
+
 /* The main column and the content repeat the ground of the page; left painted, they would hide the ground between the blocks */
 :root[data-sl-phx] .sl-admin-main,
 :root[data-sl-phx] .sl-admin-content {
