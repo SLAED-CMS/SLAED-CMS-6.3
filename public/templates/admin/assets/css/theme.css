@@ -7577,9 +7577,9 @@ button.sl-but-mini {
   min-width: 0;
 }
 
-/* Two fields, or three choices without a box to type in, stand beside the title once the column holds them; the controls give way first, the hits of the find open left */
+/* Up to three fields stand beside the title once the column holds them; the controls give way first, the hits of the find open left */
 @container (width >= 960px) {
-  .sl-box > .sl-module-head-subtitle:not(:has(.sl-filter-field:nth-of-type(4))):not(:has(.sl-filter-field:nth-of-type(3)):has(.sl-filter-field input)) {
+  .sl-box > .sl-module-head-subtitle:not(:has(.sl-filter-field:nth-of-type(4))) {
     grid-row: 1;
     grid-column: 2;
     justify-self: end;
@@ -7587,35 +7587,35 @@ button.sl-but-mini {
     margin: 0;
   }
 
-  .sl-module-head-subtitle:not(:has(.sl-filter-field:nth-of-type(4))):not(:has(.sl-filter-field:nth-of-type(3)):has(.sl-filter-field input)) > .sl-searchbox {
+  .sl-module-head-subtitle:not(:has(.sl-filter-field:nth-of-type(4))) > .sl-searchbox {
     flex: 0 1 auto;
   }
 
-  .sl-module-head-subtitle:not(:has(.sl-filter-field:nth-of-type(4))):not(:has(.sl-filter-field:nth-of-type(3)):has(.sl-filter-field input)) .sl-filter {
+  .sl-module-head-subtitle:not(:has(.sl-filter-field:nth-of-type(4))) .sl-filter {
     grid-template-columns: max-content minmax(0, max-content);
   }
 
-  .sl-module-head-subtitle:not(:has(.sl-filter-field:nth-of-type(4))):not(:has(.sl-filter-field:nth-of-type(3)):has(.sl-filter-field input)) .sl-filter:has(> .sl-filter-field:nth-of-type(2)) {
+  .sl-module-head-subtitle:not(:has(.sl-filter-field:nth-of-type(4))) .sl-filter:has(> .sl-filter-field:nth-of-type(2)) {
     grid-template-columns: repeat(2, max-content minmax(0, max-content));
   }
 
-  .sl-module-head-subtitle:not(:has(.sl-filter-field:nth-of-type(4))):not(:has(.sl-filter-field:nth-of-type(3)):has(.sl-filter-field input)) .sl-filter:has(> .sl-filter-field:nth-of-type(3)) {
+  .sl-module-head-subtitle:not(:has(.sl-filter-field:nth-of-type(4))) .sl-filter:has(> .sl-filter-field:nth-of-type(3)) {
     grid-template-columns: repeat(3, max-content minmax(0, max-content));
   }
 
-  .sl-module-head-subtitle:not(:has(.sl-filter-field:nth-of-type(4))):not(:has(.sl-filter-field:nth-of-type(3)):has(.sl-filter-field input)) .sl-filter > :is(.sl-filter-field, .sl-but) {
+  .sl-module-head-subtitle:not(:has(.sl-filter-field:nth-of-type(4))) .sl-filter > :is(.sl-filter-field, .sl-but) {
     grid-row: 1;
   }
 
-  .sl-module-head-subtitle:not(:has(.sl-filter-field:nth-of-type(4))):not(:has(.sl-filter-field:nth-of-type(3)):has(.sl-filter-field input)) .sl-filter > .sl-but {
+  .sl-module-head-subtitle:not(:has(.sl-filter-field:nth-of-type(4))) .sl-filter > .sl-but {
     grid-column: auto;
   }
 
-  .sl-module-head-subtitle:not(:has(.sl-filter-field:nth-of-type(4))):not(:has(.sl-filter-field:nth-of-type(3)):has(.sl-filter-field input)) .sl-filter-field > :not(label) {
+  .sl-module-head-subtitle:not(:has(.sl-filter-field:nth-of-type(4))) .sl-filter-field > :not(label) {
     max-width: var(--sl-search-max-width);
   }
 
-  .sl-module-head-subtitle:not(:has(.sl-filter-field:nth-of-type(4))):not(:has(.sl-filter-field:nth-of-type(3)):has(.sl-filter-field input)) .sl-form-hits {
+  .sl-module-head-subtitle:not(:has(.sl-filter-field:nth-of-type(4))) .sl-form-hits {
     right: 0;
     left: auto;
   }

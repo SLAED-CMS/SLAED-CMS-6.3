@@ -683,8 +683,8 @@ the panel layout (the login after a lost session) answers `HX-Refresh`. Back red
 | `is_one_view` | a list of one view: no switch, the density `standard` whatever the cookie, and with one page no head row at all (the list of days of the statistic) |
 
 - **The filter has one place.** `partials/module-head.html` draws `subtitle_html` and `find` in one block after the
-  tabs, so the order of the focus follows the bar. A filter of four fields, or of three with a box to type in, always stands in the bar under the tabs; one or two
-  fields, three choices, the settings find or a button stand beside the title in one line once the content column `sl-admin-content-inner`, the container the
+  tabs, so the order of the focus follows the bar. A filter of four fields or more always stands in the bar under the tabs; one to three
+  fields, the settings find or a button stand beside the title in one line once the content column `sl-admin-content-inner`, the container the
   head measures, is 960px wide, their controls at their own width and giving way before the line would break, and in
   the bar under it. The bar lays its fields in aligned columns of a label and a control: three across, four as two by
   two, two under 900px of the column, one under 560px; the button closes the first line, a link stands under it. The
