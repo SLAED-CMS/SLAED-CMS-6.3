@@ -931,7 +931,7 @@ define('_NLNOJOB','Die Scheduler-Aufgabe "newsletter" ist aus — Versände werd
 define('_NLNOTE','Grund des Abbruchs');
 define('_NLQUEUE','Warteschlange');
 define('_NLPROGRESS','Vorbereitet');
-define('_NLRATE','Fehler');
+define('_NLRATE','zuletzt Fehler');
 define('_NLREOPEN','Das Speichern macht diesen Versand wieder zum Entwurf und setzt seine Zähler zurück.');
 define('_NLRERUN','Erneut starten');
 define('_NLSTCANAR','Probepartie');

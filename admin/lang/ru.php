@@ -931,7 +931,7 @@ define('_NLNOJOB','Задание планировщика «newsletter» вык
 define('_NLNOTE','Причина остановки');
 define('_NLQUEUE','Очередь');
 define('_NLPROGRESS','Подготовлено');
-define('_NLRATE','отказов');
+define('_NLRATE','в прошлый раз отказов');
 define('_NLREOPEN','Сохранение вернёт рассылку в черновики и обнулит её счётчики.');
 define('_NLRERUN','Перезапустить');
 define('_NLSTCANAR','Пробная партия');

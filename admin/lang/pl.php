@@ -931,7 +931,7 @@ define('_NLNOJOB','Zadanie harmonogramu "newsletter" jest wyłączone — wysył
 define('_NLNOTE','Powód zatrzymania');
 define('_NLQUEUE','Kolejka');
 define('_NLPROGRESS','Przygotowano');
-define('_NLRATE','odrzuceń');
+define('_NLRATE','ostatnio odrzuceń');
 define('_NLREOPEN','Zapis przywraca tę wysyłkę do wersji roboczej i zeruje jej liczniki.');
 define('_NLRERUN','Uruchom ponownie');
 define('_NLSTCANAR','Partia próbna');

@@ -931,7 +931,7 @@ define('_NLNOJOB','La tâche du planificateur "newsletter" est désactivée — 
 define('_NLNOTE','Raison de l\'arrêt');
 define('_NLQUEUE','File');
 define('_NLPROGRESS','Préparé');
-define('_NLRATE','échecs');
+define('_NLRATE','échecs au dernier envoi');
 define('_NLREOPEN','Enregistrer remet cet envoi en brouillon et remet ses compteurs à zéro.');
 define('_NLRERUN','Relancer');
 define('_NLSTCANAR','Lot d\'essai');

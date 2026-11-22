@@ -931,7 +931,7 @@ define('_NLNOJOB','The scheduler job "newsletter" is off — mailings will not b
 define('_NLNOTE','Why it stopped');
 define('_NLQUEUE','Queue');
 define('_NLPROGRESS','Prepared');
-define('_NLRATE','failed');
+define('_NLRATE','last time failed');
 define('_NLREOPEN','Saving returns this mailing to a draft and resets its counters.');
 define('_NLRERUN','Launch again');
 define('_NLSTCANAR','Canary');
