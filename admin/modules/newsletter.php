@@ -589,6 +589,7 @@ function dead(): void {
         $rows[] = ['name' => (string)$row['email'], 'details' => $tips, 'drop' => $drop + ['later' => 'gone move'], 'cells' => [
             ['is_col_id' => true, 'has_content_text' => true, 'content_text' => $row['id']],
             ['is_truncate' => true, 'title_text' => (string)$row['email'], 'text_html' => $mail],
+            ['is_col_author' => true, 'content_html' => ((string)$row['uname'] !== '') ? user_info((string)$row['uname'], null) : _NO],
             ['is_truncate' => true, 'title_text' => $why, 'has_content_text' => true, 'content_text' => $why],
             ['is_col_count' => true, 'has_content_text' => true, 'content_text' => (string)$row['fails']],
             ['is_col_date' => true, 'moment' => $row['time']],
@@ -604,6 +605,7 @@ function dead(): void {
         'head' => [
             ['content' => _ID, 'is_col_id' => true],
             ['content' => _EMAIL, 'is_truncate' => true],
+            ['content' => _USER, 'is_col_author' => true],
             ['content' => _REASON, 'is_truncate' => true],
             ['content' => _NLFAILS, 'is_col_count' => true],
             ['content' => _DATE, 'is_col_date' => true],

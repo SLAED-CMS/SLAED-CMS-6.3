@@ -359,6 +359,11 @@ class Comment {
         return $sum;
     }
 
+    # The SQL subquery counting every comment of the account whose id stands in the given column, hidden and removed ones too, for a list that filters accounts
+    public function getAuthorCount(string $col): string {
+        return '(SELECT COUNT(*) FROM '.PREFIX_DB.'_comment AS c WHERE c.uid = '.$col.')';
+    }
+
     # Count the comments in one moderation state across every module, the number the waiting-content chip of the admin sidebar shows
     public function getStatusCount(CommentStatus $stat): int {
         return $this->getTotal(PREFIX_DB.'_comment WHERE status = :stat AND deleted IS NULL', ['stat' => $stat->value]);

@@ -558,7 +558,7 @@ class Mail {
         return intval($this->db->getSqlAffected());
     }
 
-    # List the addresses the registry holds, newest verdict first and paged like the queue, so an operator can see why an address stopped receiving mailings
+    # List the addresses the registry holds with the account of each, newest verdict first; accounts come by their own index, which ignores the case the registry keeps
     public function getDeadList(array $filt): array {
         $out = ['rows' => [], 'total' => 0, 'page' => 1, 'pages' => 1, 'limit' => 20, 'upto' => 0];
         if (!$this->db instanceof Database) return $out;
@@ -571,6 +571,13 @@ class Mail {
         $out['page'] = max(1, min($out['pages'], intval($filt['page'] ?? 1)));
         $sql = 'SELECT id, email, fails, phase, code, note, time FROM '.PREFIX_DB.'_maildead'.$where.' ORDER BY time DESC, id DESC LIMIT '.(($out['page'] - 1) * $lim).', '.$lim;
         $out['rows'] = $this->db->getSqlRows($this->db->getSqlQuery($sql, $pars)) ?: [];
+        $keys = [];
+        foreach ($out['rows'] as $i => $row) $keys['e'.$i] = (string)$row['email'];
+        $names = [];
+        $sql = 'SELECT email, name FROM '.PREFIX_DB.'_users WHERE email IN (:'.implode(', :', array_keys($keys)).')';
+        $found = $keys ? ($this->db->getSqlRows($this->db->getSqlQuery($sql, $keys)) ?: []) : [];
+        foreach ($found as $one) $names[mb_strtolower((string)$one['email'], self::CHARSET)] = $one['name'];
+        foreach ($out['rows'] as $i => $row) $out['rows'][$i]['uname'] = (string)($names[mb_strtolower((string)$row['email'], self::CHARSET)] ?? '');
         return $out;
     }
 

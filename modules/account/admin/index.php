@@ -32,6 +32,18 @@ function getAccountSearch(string $op = ''): string {
         $res = $db->getSqlQuery('SELECT id, name FROM '.PREFIX_DB.'_groups WHERE extra = 1 ORDER BY name');
         while ([$gid, $gname] = $db->getSqlRow($res)) $grps[] = ['value_attr' => (string)$gid, 'label_text' => (string)$gname, 'is_selected' => $grp === (int)$gid];
         $fields[] = ['field_id' => 'sl-acc-grp', 'label' => _SPEC_GROUP, 'name_attr' => 'grp', 'options' => $grps, 'is_now' => true];
+        $sets = [
+            'mail' => [_EMAIL, ['1' => _ACCOUNT_DEAD]],
+            'seen' => [_LAST_VISIT, ['1' => _ACCOUNT_VISYEAR, '5' => sprintf(_ACCOUNT_VISYEARS, 5), '10' => sprintf(_ACCOUNT_VISYEARS, 10), 'never' => _NEVER]],
+            'deed' => [_ACCOUNT_DEED, ['none' => _NO, '5' => sprintf(_ACCOUNT_UPTO, 5), '20' => sprintf(_ACCOUNT_UPTO, 20)]],
+            'pmax' => [_POINTS, ['100' => sprintf(_ACCOUNT_UPTO, 100), '500' => sprintf(_ACCOUNT_UPTO, 500), '1000' => sprintf(_ACCOUNT_UPTO, 1000)]],
+        ];
+        foreach ($sets as $key => [$label, $list]) {
+            $cur = getVar('get', $key, 'var');
+            $opts = [['value_attr' => '', 'label_text' => _ALL, 'is_selected' => !isset($list[$cur])]];
+            foreach ($list as $val => $text) $opts[] = ['value_attr' => (string)$val, 'label_text' => $text, 'is_selected' => $cur === (string)$val];
+            $fields[] = ['field_id' => 'sl-acc-'.$key, 'label' => $label, 'name_attr' => $key, 'options' => $opts, 'is_now' => true];
+        }
     }
     return $tpl->getHtmlFrag('list-filter', [
         'action_url' => $afile.'.php',
@@ -42,8 +54,9 @@ function getAccountSearch(string $op = ''): string {
     ]);
 }
 
-# The table, condition, values and order of the accounts, the new accounts or the OAuth links by the search the request carries, for the list and its sweep
+# The table, condition, values and order of accounts, new accounts or OAuth links by the request; a dead address is matched as Mail::filterDeadMail() stores it
 function getAccountScope(string $op, string $src = 'get'): array {
+    global $com;
     $search = getVar($src, 'search', 'num', 2);
     $chng = trim(getVar($src, 'chng'));
     if ($op === 'newuser') {
@@ -62,6 +75,16 @@ function getAccountScope(string $op, string $src = 'get'): array {
     [$cond, $pars, $order] = [$grp ? ['u.grp = :grp'] : [], $grp ? ['grp' => $grp] : [], 'u.id DESC'];
     if ($chng !== '' && isset($cols[$search])) [$cond[], $pars['search'], $order] = ['u.'.$cols[$search].' LIKE :search', '%'.$chng.'%', 'u.'.$cols[$search].' ASC'];
     if ($chng !== '' && $search === 7) [$cond[], $pars['pts'], $order] = ['u.points >= :pts', intval($chng), 'u.id ASC'];
+    [$mail, $seen, $deed, $pmax] = array_map(static fn(string $key): string => getVar($src, $key, 'var'), ['mail', 'seen', 'deed', 'pmax']);
+    $host = 'SUBSTRING_INDEX(u.email, \'@\', -1)';
+    $norm = 'CONCAT(LEFT(u.email, CHAR_LENGTH(u.email) - CHAR_LENGTH('.$host.')), LOWER('.$host.'))';
+    $sums = $com->getAuthorCount('u.id').' + (SELECT COUNT(*) FROM '.PREFIX_DB.'_forum AS f WHERE f.uid = u.id)'
+        .' + (SELECT COUNT(*) FROM '.PREFIX_DB.'_nodes AS n WHERE n.uid = u.id)';
+    if ($mail === '1') $cond[] = 'EXISTS (SELECT 1 FROM '.PREFIX_DB.'_maildead AS m WHERE m.email = '.$norm.')';
+    if ($seen === 'never') $cond[] = 'u.lastvis IS NULL';
+    if (in_array($seen, ['1', '5', '10'], true)) [$cond[], $pars['seen']] = ['COALESCE(u.lastvis, u.regdate) < NOW() - INTERVAL :seen YEAR', intval($seen)];
+    if (in_array($deed, ['none', '5', '20'], true)) [$cond[], $pars['deed']] = ['('.$sums.') <= :deed', intval($deed)];
+    if (in_array($pmax, ['100', '500', '1000'], true)) [$cond[], $pars['pmax']] = ['u.points <= :pmax', intval($pmax)];
     return [$from, $cond ? ' WHERE '.implode(' AND ', $cond) : '', $pars, $order];
 }
 
@@ -70,7 +93,9 @@ function account(): void {
     $search = getVar('get', 'search', 'num', 2);
     $chng = trim(getVar('get', 'chng'));
     $grp = getVar('get', 'grp', 'num', 0);
-    $keep = (($chng !== '') ? ['search' => $search, 'chng' => $chng] : []) + ($grp ? ['grp' => $grp] : []);
+    $keep = (($chng !== '') ? ['search' => $search, 'chng' => $chng] : []) + ($grp ? ['grp' => $grp] : [])
+        + array_filter(['mail' => getVar('get', 'mail', 'var'), 'seen' => getVar('get', 'seen', 'var'), 'deed' => getVar('get', 'deed', 'var'),
+            'pmax' => getVar('get', 'pmax', 'var')]);
     [$from, $where, $pars, $order] = getAccountScope('');
     [$count, $upto] = array_map('intval', $db->getSqlQuery('SELECT COUNT(u.id), MAX(u.id) FROM '.$from.$where, $pars)->fetch(PDO::FETCH_NUM));
     $anum = getListLimit($count);
@@ -1107,7 +1132,8 @@ function delete(): void {
         if (!$act($id)) $done = false;
     }
     $keep = array_filter(['search' => getVar('post', 'search', 'num', 0), 'chng' => trim(getVar('post', 'chng')), 'grp' => getVar('post', 'grp', 'num', 0),
-        'num' => getVar('post', 'num', 'num', 0)]);
+        'mail' => getVar('post', 'mail', 'var'), 'seen' => getVar('post', 'seen', 'var'), 'deed' => getVar('post', 'deed', 'var'),
+        'pmax' => getVar('post', 'pmax', 'var'), 'num' => getVar('post', 'num', 'num', 0)]);
     setRedirect($afile.'.php?name=account&'.http_build_query($keep), false, 302, $iswarn ? _TOKENMISS : ($done ? _SUCCDELETE : _ERROR), !$done);
 }
 

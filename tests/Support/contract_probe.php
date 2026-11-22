@@ -1110,7 +1110,9 @@ function getProbeListParity(): array {
         [$from, $where, $pars] = $mailer->getDeadScope($flt);
         $out['lists'][$name] = [$list['total'], $list['upto'], ...$walk('id', $from, $where, $pars, $list['upto'])];
     }
-    foreach (['users' => ['', []], 'found' => ['', ['search' => '2', 'chng' => 'a']], 'newuser' => ['newuser', []], 'oauthlist' => ['oauthlist', []]] as $name => [$op, $get]) {
+    $dead = ['mail' => '1', 'seen' => '5', 'deed' => 'none', 'pmax' => '1000'];
+    $cases = ['users' => ['', []], 'found' => ['', ['search' => '2', 'chng' => 'a']], 'dead' => ['', $dead], 'newuser' => ['newuser', []], 'oauthlist' => ['oauthlist', []]];
+    foreach ($cases as $name => [$op, $get]) {
         $_GET = $get;
         [$from, $where, $pars] = getAccountScope($op);
         $key = ['newuser' => 'id', 'oauthlist' => 'o.id'][$op] ?? 'u.id';
