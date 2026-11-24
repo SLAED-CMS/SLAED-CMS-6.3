@@ -212,7 +212,7 @@ function addAdminAccount(): void {
     global $db, $afile, $conf, $stop, $prv;
     if ($db->getSqlRowCount($db->getSqlQuery('SELECT id FROM '.PREFIX_DB.'_admins LIMIT 1')) == 0) {
         $aname     = getVar('post', 'aname', 'name', '');
-        $aurl      = filterCutText(getVar('post', 'aurl', 'url', ''), 255);
+        $aurl      = mb_substr(filterWebUrl(getVar('post', 'aurl')), 0, 255, 'utf-8');
         $aemail    = filterCutText(filterText(getVar('post', 'aemail', 'raw', '')), 255);
         $apass = getVar('post', 'apwd', 'raw', '');
         $atwo = getVar('post', 'apwd2', 'raw', '');
@@ -236,7 +236,7 @@ function addAdminAccount(): void {
             $aid = intval($db->getSqlLastId());
             $fail = '';
             if ($auser_new == 1) {
-                $urow = $db->getSqlRow($db->getSqlQuery('SELECT id FROM '.PREFIX_DB.'_users WHERE name = :name', ['name' => $aname]));
+                $urow = $db->getSqlRow($db->getSqlQuery('SELECT id, avatar FROM '.PREFIX_DB.'_users WHERE name = :name', ['name' => $aname]));
                 $uid = ($urow) ? intval($urow['id']) : 0;
                 if ($uid) {
                     $gone = $db->setSqlBegin()
@@ -245,12 +245,14 @@ function addAdminAccount(): void {
                         && $prv->deleteUser($uid)
                         && $db->setSqlCommit();
                     if (!$gone) $db->setSqlRollback();
+                    if ($gone) deleteUserAvatar((string)$urow['avatar']);
                 }
                 $open = $db->setSqlBegin();
                 $made = $open && $db->getSqlQuery(
                     'INSERT INTO '.PREFIX_DB.'_users (id, name, email, website, avatar, regdate, password, lang, ip, sig, block, warnings, field)'
                     .' VALUES (NULL, :name, :email, :website, :avatar, now(), :pass, :lang, :ip, \'\', \'\', \'\', \'\')',
-                    ['name' => $aname, 'email' => ($aemail !== '') ? $aemail : null, 'website' => $aurl, 'avatar' => '', 'pass' => $apwd, 'lang' => $alang, 'ip' => $aip]
+                    ['name' => $aname, 'email' => ($aemail !== '') ? $aemail : null, 'website' => mb_substr(filterWebUrl(getVar('post', 'aurl')), 0, 255, 'utf-8'),
+                        'avatar' => '', 'pass' => $apwd, 'lang' => $alang, 'ip' => $aip]
                 ) !== false;
                 if (!$made) $fail = ($db->getSqlTwin() === 'email') ? _ERROR_EMAIL : _ERROR;
                 $made = $made && (new Route($db))->addRoute('user', intval($db->getSqlLastId()), 'users', $aname) !== '' && $db->setSqlCommit();

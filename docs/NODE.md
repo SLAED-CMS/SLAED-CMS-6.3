@@ -573,7 +573,8 @@ Trash and deletion:
   read; their relations stay.
 - Physical deletion is the explicit admin operation `NodeService::deleteNode()` at the expected version:
   one transaction removes extension rows, comments (compensating their awards), the publication award,
-  favorites and the row; the other `_node_*` rows follow by cascade. Files stay.
+  favorites and the row; the other `_node_*` rows follow by cascade. A stored file leaves with the last row
+  that names it, after the commit (`deleteNodeFiles()`).
 
 ### Extra fields: `_nodes.field`
 
@@ -1299,10 +1300,14 @@ partial write; a configuration that does not carry the row's version is `STORAGE
   first, before every lock, requires the self-check `checkPrivateRoots()` to find the upload root `closed`: the marker
   `uploads/check.txt` it asks for at `<homeurl>` lies in no public folder, so the light path of `index.php` refuses it;
   under the lock it repeats the full check of what is stored and needs a writable, non-link directory.
-- `deleteNodeType()` needs no material in any state, no category and no user file. It removes the sections from the
-  four areas and the key `node-<name>` from every administrator in the same transaction, so a later type of that
-  name inherits no rights, and marks the path of the type gone, so it answers 410 and the name stays taken; the
-  directory and guards stay.
+- `deleteNodeType()` needs no material in any state, no category and no user file; a file in the folder of the type
+  is `INVALID files`, and the panel answers `_NODE_TFILES`, which names the folder and the uploads section. It
+  removes the sections from the four areas and the key `node-<name>` from every administrator in the same
+  transaction, so a later type of that name inherits no rights, and marks the path of the type gone, so it answers
+  410 and the name stays taken. Once that write is stored, the folder of the type, which holds nothing but empty
+  folders by then, is removed through `FileManager::deleteFileEntry()`, the deepest folder first; a folder that
+  cannot be removed is logged to `error_file.log` and the type stays deleted. `addNodeType()` refuses a folder
+  that already holds a file with the same `INVALID files`.
 - `addNodeTypeImport()` takes a `slaed.node` export up to 1 MiB: exactly `format`, `type`, `version = 1`, and the
   nine export keys with native types. A non-empty `$name` replaces the file's name; an existing type is never
   overwritten. Cloning is export plus import under a new name; a profile is `modules/node/profiles/<name>.json`.
@@ -1370,7 +1375,9 @@ role, fit the smaller `maxbytes`, match its kind and belong to the visitor (acco
 - `addNode()` stores `version = 1` with its sets in one transaction; `uid` and `ip` come from the context;
   `addNodeData()` of the extension runs before the publication job and Point.
 - `updateNode()` changes content only, keeps `uid`, `ip` and the state, checks the version on the head and on the
-  locked row and writes `… WHERE version = :ver`. It returns the stored material with its sets.
+  locked row and writes `… WHERE version = :ver`. It returns the stored material with its sets. After the commit
+  `deleteNodeFiles()` gets the sources the resources had before the save, so the file of a replaced or a cleared
+  slot leaves.
 - `updateNodeStatus()` follows the matrix; the current state returns the stored row without a write. `Pending` and
   `Published` need the required fields and role minimums by what is stored and an `expires` later than the
   publication moment. The answer has `cids`, `rels`, `assets` `null`. `Pending` → `Published` awards the moderator
@@ -1378,8 +1385,9 @@ role, fit the smaller `maxbytes`, match its kind and belong to the visitor (acco
 - `deleteNode()` in one transaction: type lock → material `FOR UPDATE` → its `_node_assets` rows (before any Point
   account, the order of a report decision) → `deleteNodeData()` → `Comment::deleteTarget($type, [$id], [$uid])` →
   compensation of the author's `publish` (`reverse:<rid>`) → `_favorites` → `DELETE`. Sets, relations of both
-  directions, the job and extension rows go by `ON DELETE CASCADE`; files stay. A failed compensation is `STORAGE`;
-  only `Point::$valid = false` deletes without it and logs a warning.
+  directions, the job and extension rows go by `ON DELETE CASCADE`. A failed compensation is `STORAGE`;
+  only `Point::$valid = false` deletes without it and logs a warning. After the commit `deleteNodeFiles()` gets the
+  sources of the locked resource rows.
 - `workflow.lifetime` sets `expires = published + lifetime` days on a direct `Published` create of a non-moderator
   and on the move `Pending` → `Published`, each only while `expires` is empty; a create of a moderator keeps the end
   it gives. `updateNode()` of a type without `features.schedule` keeps the stored `expires`, which the form cannot
@@ -1418,6 +1426,7 @@ role, fit the smaller `maxbytes`, match its kind and belong to the visitor (acco
 ```php
 public function getNodeFile(NodeType $type, int $id, string $key, bool $thumb, Comment $com): string
 public function getTypeFiles(NodeType $type): array
+public function deleteNodeFiles(NodeType $type, array $list): void
 public function updateNodeAssetHits(int $id, NodeType $type): void
 public function updateNodeAssetReport(int $id, NodeType $type): void
 public function deleteNodeAssetReport(int $id, NodeType $type, bool $useful): void
@@ -1433,6 +1442,19 @@ public function deleteNodeAssetReport(int $id, NodeType $type, bool $useful): vo
   SQL runs.
 - `getTypeFiles()` answers every name the materials of a type, whatever their state, and their local resources
   reference; the unused filter of the uploads screen measures the type folder against it.
+- `deleteNodeFiles()` removes from the folder of a type each listed source that is left without a row. It runs
+  after the write that dropped the rows, never inside its transaction, and takes the lock of the type root, so a
+  save that binds the same file either stored its row before the check or finds the file gone at its own check.
+  A source goes only when all of this holds: it is a relative path of the folder, not an `http(s)` address and
+  not below `thumb/`; its basename is a managed name (`FileManager::checkFileName()`), so a file under a legacy
+  name is never touched; the file exists; no resource of any material of the type carries a source ending in that
+  basename, no `intro` or `body` of the type contains it, and no comment of the type that is not deleted does, read
+  through `Comment::getAttachTexts()`. The two counts are `LIKE` with `%`, `_` and `!` escaped, and a wider match
+  only keeps a file. The file and its thumbnail
+  `thumb/<name>` beside it are removed by `Upload::deleteStoredFile()`. Nothing is thrown: a file that cannot be
+  removed and a failed count are logged to `error_file.log`, and the stored write stands. The module calls it too,
+  with the names the upload of a refused form stored. A file a text names with `[attach]` and no resource row is not
+  collected here: it stays for the unused filter.
 - `updateNodeAssetHits()` re-reads through `getNodeAsset()`, accepts mode `download`, or `link` with an external
   URL, and adds one hit atomically right before an allowed `GET` download or visit (`HEAD`, display and later ranges
   do not count).
@@ -2084,10 +2106,10 @@ Types change only through `NodeService`:
 
 | Method | Effect |
 |---|---|
-| `addNodeType(string $name, NodeTypeInput $input): NodeType` | disabled type of version 1, the four areas, `uploads/<name>` with guard files; an existing directory holding anything but guard files is `INVALID directory` |
+| `addNodeType(string $name, NodeTypeInput $input): NodeType` | disabled type of version 1, the four areas, `uploads/<name>` with guard files; an existing directory holding anything but guard files is `INVALID files` |
 | `updateNodeType(string $name, NodeTypeInput $input, int $version): NodeType` | replaces title, intro, ext, sort and all four areas; version + 1 |
 | `updateNodeTypeStatus(string $name, bool $active, int $version): NodeType` | switching on re-checks everything stored, needs a writable directory and the self-check of the upload root answering `closed`; the current state is a no-op |
-| `deleteNodeType(string $name, int $version): void` | refused while materials, categories or user files exist; removes the four sections and `node-<name>` from every administrator; the directory stays |
+| `deleteNodeType(string $name, int $version): void` | refused while materials, categories or user files exist; removes the four sections and `node-<name>` from every administrator, then the empty directory |
 | `addNodeTypeImport(string $json, string $name = ''): NodeType` | decodes an export and calls `addNodeType()`; import, clone and profiles |
 
 A stale version is `CONFLICT`; a missing type is `NOTFOUND`; a context without `manage` or `super` is `DENIED`.
@@ -2508,8 +2530,8 @@ administrator whose `_admins.modules` holds `node` or any `node-<type>` (`is_adm
 | `op` | Methods | Parameters | Right | Purpose |
 |---|---|---|---|---|
 | `show` (default) | GET, HEAD | `type`, `status` (NodeStatus value, default `Published`), `num` | moderator | materials of the moderated types; for a `support` type the ticket queue with `state` (default the `staff` value, `all` for any), `aid`, `prio`, `num` |
-| `add` | GET, HEAD, POST | `type`; POST `status` (default `Draft`) | moderator | type picker without `type`; create; redirect to `edit` |
-| `edit` | GET, HEAD, POST | `id`, `type`; POST `version`, `action` (`save`/`keep`) | moderator | edit; `keep` reloads the current version with the posted values without writing |
+| `add` | GET, HEAD, POST | `type`; POST `status` (default `Draft`) | moderator | type picker without `type`; create; redirect to `edit`; a refused create takes back the files its request stored |
+| `edit` | GET, HEAD, POST | `id`, `type`; POST `version`, `action` (`save`/`keep`) | moderator | edit; `keep` reloads the current version with the posted values without writing; a refused save takes back the files its request stored and shows the stored source of the slot again |
 | `status` | POST | `id`, `type`, `status`, `version` | moderator | change state; sends the result mail |
 | `delete` | POST | `id`, `type`, `version` | moderator | physical delete |
 | `report` | POST | `id` (resource), `type`, `useful` (`0`/`1`) | moderator | decide a report (`deleteNodeAssetReport()`) |
@@ -2518,7 +2540,7 @@ administrator whose `_admins.modules` holds `node` or any `node-<type>` (`is_adm
 | `types` | GET, HEAD | - | manage | types and remains of removed modules |
 | `type` | GET, HEAD, POST | `type` (edit), `profile` (create from profile); POST `version`, `action` | manage | type form, create, update |
 | `typestatus` | POST | `type`, `active` (`0`/`1`), `version` | manage | enable or disable |
-| `typedelete` | POST | `type`, `version` | manage | delete an empty type |
+| `typedelete` | POST | `type`, `version` | manage | delete an empty type with its empty folder; a file in the folder answers 422 with `_NODE_TFILES` |
 | `remains` | POST | `modul` | manage | delete comments and favorites of a removed module key |
 | `clone` | GET, HEAD, POST | `type`; POST `tname` | manage | export and import under a new name |
 | `export` | GET, HEAD | `type` | manage | download `node-<name>.json` |
@@ -3211,7 +3233,9 @@ text, never the exception message.
 
 - `add`: needs the `submit` feature and the workflow's access; `POST` with `action=preview|submit` and CSRF.
   Every guest `POST` passes the `comment` captcha (only for guests, only when the comment captcha is on); a
-  failure is `422` and stores nothing. Preview validates fully without a write transaction. Submission gives
+  failure is `422` and stores nothing. Preview validates fully without a write transaction and keeps an uploaded
+  file for the submission that follows. A refused submission takes back the files its own request stored
+  (`deleteNodeUploads()`), and the form it shows again names none of them. Submission gives
   `Pending` or `Published` from `features.moderation` and the user's groups in `workflow.publish`, never from the
   request; `Pending` mails the `node-<type>` administrators when `workflow.notify.pending` is on.
 - Write window: `addNode()` for a non-moderator throws `LIMITED` (`429`, `_CERROR5`) while a material from the
@@ -3380,7 +3404,9 @@ deepest existing part plus the rest, lower case on Windows) to handle with a nes
 self-blocks. A directory below an area takes the area root first, so `Upload` and `FileManager` wait for the holder
 of a type root. An area is a folder of `UPLOADS_DIR`, and below `NODE_DIR` the folder of one type, so the writers of
 two types never wait for each other and the root of the types is never locked. Filesystem work is not transactional: an unbound upload stays with its owner,
-sources are never deleted before the links commit, and guards are never removed.
+sources are never deleted before the links commit, and guards are never removed. A file whose last row a write
+removed is deleted after that write commits, under the lock of the type root; a removal that fails is logged and
+never undoes the write.
 
 `Point` runs before the owner's `COMMIT`, inside a `SAVEPOINT` when a transaction is open (owning
 `BEGIN`/`COMMIT` otherwise). A lost outer transaction surfaces as `RuntimeException`, which Node turns into

@@ -263,7 +263,7 @@ class Upload {
     }
 
     # Checks the extension against the configured allowlist, then against the two policies configuration cannot override: web-active formats and formats without a type policy
-    private function checkTypePolicy(string $ext, array $rule): string {
+    public function checkTypePolicy(string $ext, array $rule): string {
         if ($ext === '' || !preg_match('#^[a-z0-9]+$#', $ext)) return 'extension';
         if (!in_array($ext, $this->getRuleTypes($rule), true)) return 'extension';
         if (str_starts_with($ext, 'php') || in_array($ext, self::BLOCK, true)) return 'extension';

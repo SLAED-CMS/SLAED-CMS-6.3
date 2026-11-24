@@ -205,6 +205,7 @@ final class MasterTest extends TestCase
     public function theSettingsRegisterTheJobs(): void
     {
         $run = $this->getRun()['master'];
+        $this->assertSame([[303, 303, 303, 303], false], $run['refuse'], 'a term that is a text, a minus, a long number or past its bounds wrote config/master.php');
         $this->assertSame(['master' => ['keep' => '365', 'limit' => '7', 'silent' => '90']], $run['config']);
         $this->assertSame(['masterclean' => ['masterclean', '1'], 'masterwatch' => ['masterwatch', '1']], $run['jobs']);
         $ship = require BASE_DIR.'/config/scheduler.php';

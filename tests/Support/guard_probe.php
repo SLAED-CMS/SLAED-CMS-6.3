@@ -35,6 +35,8 @@ define('_AQUERY_DB', 'queries');
 define('_TOKENMISS', 'tokenmiss');
 define('_SUCCSAVE', 'saved');
 define('_ADMIN_FILE_ERR', 'badname');
+define('_SEC_IDLE', 'idle');
+define('_CAPTCHA_TTL', 'ttl');
 define('_CATPARENT', 'badparent');
 define('PREFIX_DB', 'probe');
 set_time_limit(20);
@@ -69,6 +71,11 @@ function is_admin_modul(string $modul): int {
 # The token check passed: only the rename is under test
 function checkAdminPost(string $scope): bool {
     return true;
+}
+
+# The number fields passed as well: the scenarios post none
+function checkNumPost(array $rule, bool $pager = false): string {
+    return '';
 }
 
 # Answer the posted field of the scenario, or the default of the call

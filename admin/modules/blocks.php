@@ -580,24 +580,17 @@ function edit(int $bid = 0, array $sent = [], array $stop = []): void {
             ]),
         ];
     }
-    if ($expire) {
-        $newexp = 0;
-        $expire = strtotime($expire) - time();
-        $expday = $expire / 86400;
-        $exptxt = _PURCHASED.': '.getDuration($expire).' ('.round($expday, 3).' '._DAYS.')';
-    } else {
-        $newexp = 1;
-        $exptxt = $tpl->getHtmlFrag('input', [
-            'itype' => 'number',
-            'is_required' => true,
-            'input_attr' => 'min="0" max="'.$spec['days'].'"',
-            'name_attr' => 'expire',
-            'input_id' => 'f-expire',
-            'describedby' => 'f-expire-hint',
-            'placeholder_text' => _EXPIRATION,
-            'value_attr' => '0',
-        ]);
-    }
+    $left = $expire ? strtotime($expire) - time() : 0;
+    $exptxt = $tpl->getHtmlFrag('input', [
+        'itype' => 'number',
+        'is_required' => $left <= 0,
+        'input_attr' => 'min="0" max="'.$spec['days'].'"',
+        'name_attr' => 'expire',
+        'input_id' => 'f-expire',
+        'describedby' => 'f-expire-hint',
+        'placeholder_text' => _EXPIRATION,
+        'value_attr' => ($left > 0) ? '' : '0',
+    ]);
     $rows[] = [
         'label_html' => _ACTIVATE2,
         'label_id' => $labid = getFieldIds('', 'status')['label'],
@@ -609,8 +602,9 @@ function edit(int $bid = 0, array $sent = [], array $stop = []): void {
         ]),
     ];
     $rows[] = [
-        'label_for' => $newexp ? 'f-expire' : '',
-        'label_html' => _EXPIRATION, 'hint_html' => _CONFINES, 'hint_id' => $newexp ? getFieldIds('f-expire')['hint'] : '',
+        'label_for' => 'f-expire',
+        'label_html' => _EXPIRATION, 'hint_html' => ($left > 0) ? sprintf(_BLOCK_TERM, round($left / 86400, 1)) : _CONFINES,
+        'hint_id' => getFieldIds('f-expire')['hint'],
         'field_html' => $exptxt,
     ];
     $rows[] = [

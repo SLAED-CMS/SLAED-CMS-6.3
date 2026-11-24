@@ -481,6 +481,8 @@ function configsave(): void {
     global $afile;
     $iswarn = !checkAdminPost('voting');
     $text = $iswarn ? _TOKENMISS : _SUCCSAVE;
+    $note = $iswarn ? '' : checkNumPost(['time' => [_VOTING_TIME, 1, 3650], 'answ' => [_VANSW, 1, 100]], true);
+    if ($note !== '') [$iswarn, $text] = [true, $note];
     if (!$iswarn) {
         $cont = [
             'voting_t' => getVar('post', 'time', 'num', 1) * 86400,

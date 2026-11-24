@@ -121,6 +121,25 @@ final class BlocksTest extends TestCase
         $this->assertSame([true, true], [$addf, $editf], 'A form does not offer the limits of the spec');
     }
 
+    # The form of a block with a running term carries the term field empty: a save that leaves it empty keeps the date; without a term the field sets none or a new one
+    #[Test]
+    public function anEditWithAnEmptyTermFieldKeepsTheTerm(): void
+    {
+        [$field, $code, $row, $kept, $plain, $saved, $none, $five] = $this->getRun()['term'];
+        $this->assertSame([true, 303, 'Timed anew|timed text anew|r'], [$field, $code, $row], 'The form of a block with a term carries no term field, or its save was refused');
+        $this->assertTrue($kept, 'A save of the title, the text and the position took the term off the block');
+        $this->assertSame([true, 303, null, 1], [$plain, $saved, $none, $five], 'The field of a block without a term set one at 0 days, or none at 5');
+    }
+
+    # The one writer refuses a block without a title on the add and the edit form alike: the reason is shown, what was typed stays in the form, no row is written or changed
+    #[Test]
+    public function aBlockWithoutATitleIsRefused(): void
+    {
+        [$code, $said, $typed, $rows, $edit, $told, $title] = $this->getRun()['bare'];
+        $this->assertSame([200, true, true, 0], [$code, $said, $typed, $rows], 'A new block without a title was written, or refused without the reason and the typed text');
+        $this->assertSame([200, true, 'Timed anew'], [$edit, $told, $title], 'A title of spaces replaced the title of a block');
+    }
+
     # The builder publishes its blocks through the one writer: an empty block and a feed that does not answer refused by name, a filled one written at the end of its zone
     #[Test]
     public function theBuilderWritesThroughTheOneWriter(): void

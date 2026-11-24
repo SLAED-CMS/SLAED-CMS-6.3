@@ -5023,6 +5023,17 @@ function getUploadTakenFile(array $rule, string $take): array {
     return ['ok' => true, 'error' => '', 'file' => $one];
 }
 
+# Remove the stored avatar no member carries any more: only a name the upload service gave, never a preset or a picture of the shared gallery; a failure is logged
+function deleteUserAvatar(string $ava): void {
+    global $db;
+    $room = getUploadPlaceRule('users.avatar')['store'];
+    require_once BASE_DIR.'/core/classes/filemanager.php';
+    if ($ava === '' || $room === '' || $ava !== basename($ava) || !FileManager::checkFileName($ava) || !is_file(UPLOADS_DIR.'/'.$room.'/'.$ava)) return;
+    $res = $db->getSqlQuery('SELECT COUNT(*) FROM '.PREFIX_DB.'_users WHERE avatar = :ava', ['ava' => $ava]);
+    if ($res === false || $res->fetchColumn() > 0) return;
+    if (!getUploadService()->deleteStoredFile($room.'/'.$ava)) Logger::addFile('error', 'Avatar left without a member cannot be removed', ['path' => $room.'/'.$ava]);
+}
+
 # Answer the upload rule of one editor route or refuse with JSON; the place is read raw, because filterVar() empties a dotted string and the place grammar validates it
 function getEditorRouteRule(): array {
     $rul = getUploadPlaceRule(getVar('get', 'place', 'raw', ''));
@@ -5034,15 +5045,17 @@ function getEditorRouteRule(): array {
     return $rul;
 }
 
-# Return one stored editor file for JSON; mode and account of the object go only to a moderator, and a closed owner's rows carry its preview route, not an address
+# Return one stored editor file for JSON; a closed owner's rows carry its preview route, which answers a managed name alone, so any other name gets no address
 function getEditorFileData(array $one, bool $moder = false, string $mod = ''): array {
     if ($moder) return getEditorFileData($one, false, $mod) + [
         'perms' => (string)($one['perms'] ?? ''),
         'owner' => (string)($one['owner'] ?? ''),
     ];
     $own = getUploadOwner($mod);
-    $url = ($own !== '') ? getFileService()->getFileUrl($own, $mod, 0, $one['name']) : $one['url'];
-    $shot = ($one['thumbnail'] === '') ? $url : (($own !== '') ? getFileService()->getFileUrl($own, $mod, 0, $one['name'], true) : $one['thumbnail']);
+    $shut = $own !== '' && !FileManager::checkFileName($one['name']);
+    $url = ($own !== '') ? ($shut ? '' : getFileService()->getFileUrl($own, $mod, 0, $one['name'])) : $one['url'];
+    $shot = ($one['thumbnail'] === '' || $shut) ? $url : (($own !== '') ? getFileService()->getFileUrl($own, $mod, 0, $one['name'], true) : $one['thumbnail']);
+    if ($shut) $one['capabilities'] = array_replace($one['capabilities'], ['preview' => false, 'download' => false]);
     return [
         'file' => $one['name'],
         'path' => $one['path'],
@@ -5340,7 +5353,6 @@ function domain(string $url, string $str = ''): string {
     $str = intval($str);
     $dom = [];
     foreach ($massiv as $val) {
-        $val = html_entity_decode($val, ENT_QUOTES, 'UTF-8');
         $label = ($str) ? cutstr(preg_replace("/http\:\/\/|www./", '', $val), $str) : preg_replace("/http\:\/\/|www./", '', $val);
         $dom[] = $tpl->getHtmlFrag('link', [
             'href' => $val,
@@ -6374,7 +6386,7 @@ function updateQuickEdit(): void {
     setQuickRefuse($codes[$res['code']][0], $codes[$res['code']][1], $res['error']);
 }
 
-# Publish or hide one comment as a moderator and answer the comment; the swap is named by the response, so a refused move leaves the element as it was
+# Publish or hide one comment as a moderator and answer the comment; a refused move leaves the element as it was, 403 without the right and 404 without the comment
 function updateCommentStatus(): void {
     global $tpl, $com;
     $id = getVar('req', 'id', 'num', 0);
@@ -6383,6 +6395,8 @@ function updateCommentStatus(): void {
     $wait = $typ ? $com->getStatusCount(CommentStatus::Pending) : 0;
     $row = $com->setStatus($id, (bool)$typ) ? $com->getComment($id) : [];
     if (!$row) {
+        $mod = (string)($com->getComment($id)['modul'] ?? '');
+        if ($mod === '' || !is_moder($mod)) http_response_code(($mod === '') ? 404 : 403);
         header('HX-Retarget: #repcstat');
         header('HX-Reswap: innerHTML');
         echo $tpl->getHtmlFrag('alert', ['text' => _ERROR, 'meta' => '', 'type' => 'warn', 'is_warn' => true]);
@@ -6393,12 +6407,13 @@ function updateCommentStatus(): void {
     echo getCommentView($row, $numb, getSiteToken());
 }
 
-# Remove one comment as a moderator and answer the new count for the chip alone; the removal is named by the response, so a refused delete takes no element out of the page
+# Remove one comment as a moderator and answer the new count for the chip alone; a refused delete takes no element out, 403 without the right and 404 without the comment
 function deleteComment(): void {
     global $tpl, $com;
     $id = getVar('req', 'id', 'num', 0);
     $row = $com->getComment($id);
     if (!$com->deleteComment($id)) {
+        if (!$row || !is_moder((string)$row['modul'])) http_response_code($row ? 403 : 404);
         header('HX-Retarget: #repcstat');
         header('HX-Reswap: innerHTML');
         echo $tpl->getHtmlFrag('alert', ['text' => _ERROR, 'meta' => '', 'type' => 'warn', 'is_warn' => true]);

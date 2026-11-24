@@ -10,14 +10,15 @@ use PHPUnit\Framework\Attributes\Test;
 final class NodeRouteFormTest extends NodeRouteCase
 {
     # A file of the public form is stored only under the upload right of the type, for an active role that is no link, within the max of its role and maxfiles of the rule
+    # A request refused for a file past a limit takes back the files it stored before that file
     #[Test]
     public function theFormStoresAFileOnlyWithinItsRightAndLimits(): void
     {
         $run = $this->getMode('secure')['upload'];
         $this->assertSame([422, 0], $run['guest'], 'A guest stored a file although the rule of the type has no guest upload');
         $this->assertSame([200, 1], $run['user'], 'A member with the upload right could not store a cover');
-        $this->assertSame([422, 1], $run['role'], 'A second file of a role with max 1 was stored');
-        $this->assertSame([422, 2], $run['request'], 'A third file of a request under maxfiles 2 was stored');
+        $this->assertSame([422, 0], $run['role'], 'A second file of a role with max 1 was taken, or the refused request left its first file');
+        $this->assertSame([422, 0], $run['request'], 'A third file of a request under maxfiles 2 was taken, or the refused request left its two files');
         $this->assertSame([422, 0], $run['inactive'], 'An inactive role took a file');
         $this->assertSame([422, 0], $run['link'], 'A link role took a file');
     }

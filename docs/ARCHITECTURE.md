@@ -170,6 +170,23 @@ admin.php
 The admin dashboard and sidebar are assembled in `admin/index.php` and
 `core/admin.php`.
 
+**Number fields of a settings form.** A settings form of the panel checks its number fields with `checkNumPost()`
+(`core/admin.php`) before anything is written: a text, a minus, a number past ten digits or outside the bounds of its
+field is refused with `_ADM_BADNUM`, which names the field and its bounds, and the configuration stays as it was. The
+bounds live in that one call: no handler clamps a value a second time, and `getPagerPost()` relies on the call made
+with its second argument. An empty field is no refusal and takes the default of its handler, as an empty own pager
+takes the general number; `required` is held by the browser alone. Two pairs are checked against each other after
+the bounds: the feed minimum of `rss` never exceeds its maximum, and the live interval of the site is `0` or at least
+5 seconds. A form outside the settings still reads its numbers by the type `num`. Four places keep a rule and a text
+of their own, because theirs says more than the general one: points (`_NONUMVALUE`), ratings (`_RATINGS_BADDAYS`),
+the limits of Node (`_NODE_LIMITBAD`) and the record limit of a scheduler job (`_SCHEDULER_BADLIM`).
+`FormRefuseTest` holds the refusals.
+
+A list of the panel that reads its page before it knows the count reads the last page again for a number past it
+(`logview()` and `logins()` of `admin/modules/logs.php`), so no page of a list is shown empty. A form with two
+actions gives each button its own `op` and carries no hidden one (`mailconf()` of `admin/modules/newsletter.php`):
+two controls of one name send two values, and PHP would take the last by the order of the markup alone.
+
 ### Installation
 
 Files:
@@ -585,7 +602,9 @@ one writer of `bpos` and `weight`: every zone numbered from 1. `setBlockRow()` t
 one writer of a row for "Блоки и баннеры" and the builder alike, by the one spec of the
 fields `getBlockSpec()` both forms read: the title cut, the file of `blocks/`, the room of
 the text, the term capped, a feed that fails at a new address refused, and a system block
-(`bkey` set) never deleted and never given another kind. A value of `which` is a
+(`bkey` set) never deleted and never given another kind. The edit form always carries the
+term field: left empty it keeps a running term, as `getVar()` hands the writer `null`, `0`
+takes the term off and a number sets a new one from the day of the save. A value of `which` is a
 module, a Node type or `page-<number>`, a page of the site builder (`getBlockPlaces()`
 lists them, `getBlockStray()` the values no page answers); a page holding a module slot
 answers to the name of its module.
@@ -788,7 +807,7 @@ The type of `getVar()` (`core/security.php`) decides what the code receives:
 | `name` | tags cut, the censor, 25 characters without a split entity (`filterText()`, `filterCutText()`) | yes |
 | `title` | `filterSourceText()`: the censor, line ends as `\n`, no escaping | no |
 | `text` | `filterHtml()`: escaped in the format of the editor of the site, `$` and `\` as entities | yes |
-| `url` | `filterWebUrl()`: `http` or `https` with the scheme and the host lowercased, any other scheme empty | yes |
+| `url` | `filterWebUrl()`, then `filterText()`: `http` or `https` with the scheme and the host lowercased, any other scheme empty | yes |
 | `var` | a slug of `a-z`, `A-Z`, `0-9`, `_` and `-`, else empty (`filterVar()`) | — |
 | `bool` | `true` or `false` | — |
 | `time` | `Y-m-d H:i` with `:00` added, else the current time | — |
@@ -804,12 +823,18 @@ Plain text is stored by every text the parser renders as Markdown (`filterSource
 titles of categories, blocks, administrators, groups and mailings (the type `title`, cut to the column by characters
 with `mb_substr()`), the subject of a letter in the queue `_mail`, a block the panel or the builder writes through
 `setBlockRow()`, the topic of the forum (`filterSourceText()` in `add()` and `send()` of `modules/forum/index.php`),
-the title of a Node material (`raw`) and of a private message (`filterSourceText()` in `Privat::addMessage()`).
+the title of a Node material (`raw`), of a private message (`filterSourceText()` in `Privat::addMessage()`) and the
+profile fields `occ`, `origin` and `interest` of a member (the type `title`, cut to the column by characters). The
+address `website` of a member is plain too: `filterWebUrl()` called by the writer normalizes it and escapes nothing.
+The writers of the four fields are `savehome()` of `modules/account/index.php`, `addsave()` of its panel and
+`addAdminAccount()` of `admin/index.php`. The address of an administrator (`_admins.url`) is stored the same way by `save()` of
+`admin/modules/admins.php` and by `addAdminAccount()`, and the rank of a member is stored as typed by `addsave()`,
+whose form returns it without a type.
 
 The types `name`, `text` and `url` still store escaped values. `name` holds the name of a member, and the author of a
-comment is escaped the same way by `filterText()`. `text` holds the fields of a profile, the title of a poll and the
-title of a job of the scheduler. `getAgent()` escapes the browser of a visitor through `filterText()` too. So a few
-outputs decode a stored value:
+comment is escaped the same way by `filterText()`. `text` holds the title of a poll and the title of a job of the
+scheduler, `url` the feed address of a block and the addresses of the general settings. `getAgent()` escapes the browser of a visitor through `filterText()`
+too. So a few outputs decode a stored value:
 
 - `getSearchLine()` of `modules/search/index.php` for the attribute `title` of a hit, as a search handler returns its
   `title` escaped;
@@ -959,6 +984,9 @@ look in both themes and that the two fragments are one file.
 
 Cache runtime:
 - `core/classes/cache.php`
+
+`Cache::setBody()` writes through a temp file and a rename. The rename is retried five times in silence, as a reader
+on Windows holds the target open, and only a write that failed every time is logged, once, in the file journal.
 
 Scheduler integration:
 - HTTP runner through frontend helper branch `go = 3`
@@ -1280,6 +1308,12 @@ nothing. The upload rule of a folder decides what may be uploaded, previewed
 and newly bound, never whether a stored name is served, so narrowing a rule
 cuts off no file uploaded under it.
 
+**The file window.** `getEditorFileData()` of `core/system.php` gives a row of the
+editor window the preview address only for a managed name, the one kind the
+preview answers. A file of a closed folder under any other name is listed for a
+moderator without an address, a thumb, the preview and the download; it can still
+be inserted, and the saved text serves it.
+
 **Addresses.** The parser takes a file context `['<owner>', <target>]` and asks
 `FileAccess::getFileUrl()` for the address of every `[attach]`
 (`docs/PARSER.md`): a closed owner answers `go=file`, a public one the direct
@@ -1317,8 +1351,47 @@ the route — `Parser::getAttachList()` over posts, signatures, own blocks,
 `users.avatar` — so a draft, an unpublished post and a message one side
 deleted keep their files. `unused=1` keeps the files nothing names; a thumb
 follows its original, and a file younger than a day is left out because its
-text may not be saved yet. Nothing is deleted on its own: the marking and the
-deletion of the browser remove what the filter shows.
+text may not be saved yet. The filter itself deletes nothing: the marking and
+the deletion of the browser remove what it shows.
+
+**The catalogue of the panel.** `getAdminFileShell()` in `core/admin.php`
+answers one page of a directory: the rows of a panel list (`getListLimit()`)
+and the pager of the canon under the list. It reads the short descriptors of
+the whole directory — `FileManager::getFileList($dir, true)`: name, path, kind,
+extension, size and time, no file opened — filters them by `find` and
+`unused`, sorts them by `sort` (`name`, `kind`, `size`, `date`) and `desc` with
+the folders first, cuts the page `num`, and only then reads the full descriptor
+of each row of that page. The tree takes the same list from the shell. Every
+address of the body — a page, a column title, the chip of the filter, the
+reload — and the form of an operation carry that state, so a search, a sort
+and the filter read the whole directory and an operation returns to the page
+it started from. A column title asks the server, and the table carries
+`data-sort-ready="1"`, which keeps Tablesort from sorting one page of it.
+`FilePagerTest` holds the page, the sort, the filters and the way back.
+
+**A new name keeps the type rule.** In the upload area a rename, a copy or a
+move gives a file a new extension only when the rule of the folder it lands
+in takes it: `Upload::checkTypePolicy()` over `getAdminUploadRule()`, handed
+to `FileManager` as the flag `type` by `getAdminFileManager()`. A name that
+keeps its extension is not asked, a folder without a rule takes no new
+extension, and the refusal is the code `type`, answered with `_ERROR_FILE`. A
+directory is not asked, and the system and the theme areas are outside the
+rule.
+
+**Files that leave with their row.** Two writers remove a stored file once the
+row that named it is gone, after their write is stored and only under a name
+the upload service gave (`FileManager::checkFileName()`), so a legacy name and a
+file another row still names stay. `NodeService::deleteNodeFiles()` removes the
+file of a replaced or a cleared resource, of a deleted material and of a
+refused form (`docs/NODE.md`). `deleteUserAvatar()` in `core/system.php` removes
+the avatar a member replaced in the cabinet, swapped for a preset or left by
+the panel delete and the panel save, and the avatar of the member the first
+administrator replaces (`addAdminAccount()`), unless another row of `_users`
+carries the same name; a preset is a file of the theme and a picture of the old shared
+gallery has no managed name, so neither is ever removed. A removal that fails
+is logged to `error_file.log` and the write stands. What is left for the
+filter: a file a text named with `[attach]`, an editor upload that was never
+saved, and the files of comments, posts and messages.
 
 ## Storage Boundary
 
@@ -1719,7 +1792,8 @@ the requests behind it. The help of the panel is `admin/info/panel/ru.md`, opene
   them), `panel` (the cockpits, the statistic, the watch window and the threshold of the server sample, 10–300 s) and
   `note` (the bell, the queue of the floating menu and the private messages, 30–600 s). A poll of the panel or the site
   reads its interval from the `data-*-every` of its own box, a notice from `data-sl-live-note` of the root; no script
-  keeps a number of its own.
+  keeps a number of its own. The settings form refuses a `site` interval of 1 to 4 seconds; the reader still lifts a
+  stored one to 5.
 - **Voices.** `plugins/system/sound.js` plays `<voice>.mp3` of the theme's `sound/` (`docs/TEMPLATES.md`, "Theme
   Structure"); `getAssetList()` adds it only for a theme that has the folder. The count of private messages of a logged
   member is polled by `go=1&op=getPrivateCountData` at `getLiveEvery('note')`; a response names its voice by `HX-Trigger`.
@@ -1783,6 +1857,11 @@ index.php
 
 Helper endpoints should set their response type explicitly when they do not
 return a normal HTML page.
+
+A refused moderation of a comment (`updateCommentStatus()` and `deleteComment()` of
+`core/system.php`) answers 403 without the right and 404 without the comment, as the
+quick edit does. A failure of the store answers 200 with the alert retargeted to
+`#repcstat`, the one refusal a moderator has to read, since htmx swaps no 4xx answer.
 
 #### Quick edit
 

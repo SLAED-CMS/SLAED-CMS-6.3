@@ -38,7 +38,10 @@ class Database {
             $detail = _SQLERRORCON.' - '._ERROR.': '.$e->getCode().' - '.$e->getMessage();
             Logger::addSql('error', $detail, ['http_code' => 500]);
             if (defined('SETUP_FILE')) throw new RuntimeException($detail);
-            if (!defined('API_FILE') && (int)($conf['security']['error'] ?? 0) > 0) setExit($detail);
+            if (!defined('API_FILE') && (int)($conf['security']['error'] ?? 0) > 0) {
+                http_response_code(500);
+                setExit($detail);
+            }
             setError(500);
         }
     }

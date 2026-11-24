@@ -22,6 +22,9 @@
 # The argument head runs the routes, the notices, the theme header and the header of a list with its counts
 # The argument quick runs the quick edit of a comment over its two routes: methods, the header token, the closed forms, the codes and what each leaves in the row
 # The argument files runs the files of the forum on the file route, the writers of a post that bind a name, the forum of no category and the unused filter of the upload browser
+# The argument forum runs the topic page in both orders of posts, a moderator's save of a reply and a category closed to a guest
+# The argument profile runs the four text fields of a profile: the save of the site and of the panel, the forms they return and the pages that print them
+# The argument leave runs the files a row leaves behind: a refused save of the public form and of the panel, a replaced resource, a replaced avatar and a deleted member
 # The argument journal runs the journals of the panel, the logins and OAuth: a passed token writes one line, a refused one none, and a login is written once
 # The argument address runs the writers of the registry of addresses: every path given, moved and marked gone inside the write of its entity
 # The argument parse runs the resolution of a path: the pages of the address table, the grammar, the cut and the keys of a path over those of the query
@@ -29,8 +32,10 @@
 # The argument entry runs the branch of the API of index.php beside the site and the panel: its JSON, the light core, its refusals, a ban and a lost database
 # The argument router runs the core of the connector over three modules it writes for the run: the route, the guards in their order, the input, the envelope and the file
 # The argument master runs the module master: its panel, master/check and master/file over its inbox/; its child masterext runs the two jobs of the master
-# The argument blocks runs the zones of a type and of a page, the expired, lost, gone and free blocks, the free tag of a writer and the order the panel writes
+# The argument blocks runs the zones of a type and of a page, the expired, lost, gone and free blocks, the free tag of a writer, the order, the term and the title of a save
 # The argument mailing runs the form of a mailing and its launch in the panel: the draft, the edit, the launch and the campaigns that take neither
+# The argument refuse runs the refusals: a contact message past its room, a number field of the settings forms and the status of the pages of setExit()
+# The argument loose runs the loose ends of the live test: a journal page past the last, a legacy name in the file window, a forged moderation and forms of the panel
 # The argument gate runs the closed site of a code newer than its step mark: every entry at 503, the light mode of the panel, its login and steps, then the notices and settings
 if (PHP_SAPI !== 'cli') {
     http_response_code(404);
@@ -2574,6 +2579,188 @@ function getRouteFiles(PDO $pdo): array {
     return $out;
 }
 
+# The topic page for a guest in both orders of posts, a moderator's save of a reply with the time left alone and then moved, a category closed to a guest and its forms
+function getRouteForum(PDO $pdo, string $work): array {
+    $pre = RPREF.'_';
+    $pdo->exec('INSERT INTO '.$pre.'categories (id, modul, title, intro, pview, pread, ppost, preply, pedit, pdelete, pmod, lang) VALUES'
+        .' (6, \'forum\', \'Open\', \'\', \'0|0\', \'0|0\', \'1|0\', \'1|0\', \'1|0\', \'1|0\', \'3|0\', \'\'),'
+        .' (7, \'forum\', \'Sealed shelf\', \'\', \'1|0\', \'1|0\', \'1|0\', \'1|0\', \'1|0\', \'1|0\', \'3|0\', \'\')');
+    $rows = [[701, 0, 6, 'Late', '\'2026-01-02 10:00:30\'', 3], [702, 701, 6, 'Late', '\'2026-01-03 10:00:42\'', 1], [711, 0, 6, 'Early', '\'2026-01-02 10:00:30\'', 3],
+        [712, 711, 6, 'Early', '\'2026-01-02 10:00:00\'', 1], [721, 0, 6, 'Shut', '\'2026-01-02 10:00:30\'', 1], [722, 721, 6, 'Shut', '\'2026-01-03 10:00:42\'', 1],
+        [731, 0, 6, 'Coming', 'NOW() + INTERVAL 1 DAY', 3], [732, 731, 6, 'Coming', '\'2026-01-03 10:00:42\'', 1], [741, 0, 7, 'Sealed', '\'2026-01-02 10:00:30\'', 3],
+        [751, 0, 6, 'Edited', '\'2026-01-05 10:00:30\'', 3], [752, 751, 6, 'Edited', '\'2026-01-05 10:00:45\'', 1]];
+    foreach ($rows as [$id, $pid, $cid, $title, $time, $stat]) {
+        $pdo->exec('INSERT INTO '.$pre.'forum (id, pid, cid, uid, name, title, time, body, field, luid, lname, ltime, status)'
+            .' VALUES ('.$id.', '.$pid.', '.$cid.', 3, \'boris\', \''.$title.' topic\', '.$time.', \'Text of '.$id.'\', \'\', 3, \'boris\', '.$time.', '.$stat.')');
+    }
+    $code = fn(string $who, string $path): int => getRouteReply($who, 'GET', $path)['code'];
+    $row = fn(): array => $pdo->query('SELECT time, body FROM '.$pre.'forum WHERE id = 752')->fetch(PDO::FETCH_NUM);
+    $form = getRouteReply('root', 'GET', 'index.php?name=forum&op=add&id=752')['body'];
+    $tok = getRouteToken($form, 'send');
+    $shown = getRouteField($form, 'time');
+    $save = fn(string $time, string $text): int => getRouteReply('root', 'POST', 'index.php?name=forum', ['op' => 'send', 'token' => $tok, 'cat' => '6', 'pid' => '0',
+        'fid' => '752', 'id' => '752', 'postname' => 'root', 'subject' => 'Edited topic', 'hometext' => $text, 'status' => '1', 'time' => $time,
+        'posttype' => 'save'], [], false)['code'];
+    $out = ['edit' => [$tok !== '', $shown, $save($shown, 'Text of 752 edited'), $row(), $code('', 'index.php?name=forum&op=view&id=751')]];
+    $out['moved'] = [$save('2026-01-06 11:11', 'Text of 752 moved'), $row()];
+    $conf = require $work.'/config/forum.php';
+    foreach (['asc' => '1', 'desc' => '0'] as $key => $sort) {
+        $conf['forum']['sort'] = $sort;
+        setRouteFile($work.'/config/forum.php', $conf);
+        if (is_file($work.'/config/local.php')) unlink($work.'/config/local.php');
+        $view = fn(string $who, int $id): int => $code($who, 'index.php?name=forum&op=view&id='.$id);
+        $out[$key] = [$view('', 701), $view('', 711), $view('', 721), $view('root', 721), $view('', 731), $view('root', 731), $view('', 741), $view('anna', 741)];
+    }
+    $shelf = fn(string $who): array => getRouteReply($who, 'GET', 'index.php?name=forum&cat=7');
+    $out['sealed'] = [$shelf('')['code'], str_contains($shelf('')['body'], 'Sealed shelf'), $shelf('anna')['code'], str_contains($shelf('anna')['body'], 'Sealed shelf')];
+    $form = fn(string $who, string $tail): array => getRouteReply($who, 'GET', 'index.php?name=forum&op=add&'.$tail);
+    $lost = array_map(fn(string $tail): array => $form('', $tail), ['cat=7', 'pid=741', 'id=741']);
+    $out['forms'] = [array_column($lost, 'code'), array_map(fn(array $one): bool => str_contains($one['body'], 'Sealed shelf'), $lost), $form('anna', 'cat=7')['code'],
+        str_contains($form('anna', 'cat=7')['body'], 'Sealed shelf'), $form('', 'cat=6')['code']];
+    return $out;
+}
+
+# The profile fields occ, origin, interest and website over real requests: a save of the site and of the panel, the forms they return and the pages that print them
+function getRouteProfile(PDO $pdo): array {
+    global $rwork;
+    $pre = RPREF.'_';
+    $conf = require $rwork.'/config/fields.php';
+    $conf['fields']['account'] = [];
+    setRouteFile($rwork.'/config/fields.php', $conf);
+    if (is_file($rwork.'/config/local.php')) unlink($rwork.'/config/local.php');
+    $pdo->exec('INSERT INTO '.$pre.'categories (id, modul, title, intro, pview, pread, ppost, preply, pedit, pdelete, pmod, lang) VALUES'
+        .' (6, \'forum\', \'Open\', \'\', \'0|0\', \'0|0\', \'1|0\', \'1|0\', \'1|0\', \'1|0\', \'3|0\', \'\')');
+    $pdo->exec('INSERT INTO '.$pre.'forum (id, pid, cid, uid, name, title, time, body, field, luid, lname, ltime, status)'
+        .' VALUES (761, 0, 6, 2, \'anna\', \'Typed topic\', \'2026-01-02 10:00:30\', \'Text of 761\', \'\', 2, \'anna\', \'2026-01-02 10:00:30\', 3)');
+    $pdo->exec('INSERT INTO '.$pre.'comment (id, pid, cid, modul, time, uid, name, ip, body, status, shown) VALUES'
+        .' (921, 0, 3, \'account\', NOW(), 2, \'anna\', \'127.0.0.1\', \'R&D shop\', 1, NOW())');
+    $typed = ['site' => 'https://example.com/qa?x=1&y=2', 'occ' => '<script>alert(1)</script>', 'from' => '"\'><b>', 'inter' => 'Q&A, <i>, "x"'];
+    $row = fn(): array => $pdo->query('SELECT website, occ, origin, interest FROM '.$pre.'users WHERE id = 2')->fetch(PDO::FETCH_NUM);
+    $shown = fn(array $pairs): array => array_map(fn(string $key): string => array_column($pairs, 1, 0)[$key] ?? '', array_keys($typed));
+    $deep = fn(string $html): int => (int)preg_match_all('/&amp;(?:amp|lt|gt|quot|#0?39);/', $html);
+    $has = fn(string $html, string ...$list): array => array_map(fn(string $one): bool => str_contains($html, $one), $list);
+    $form = fn(): array => getRouteInputs(getRouteReply('anna', 'GET', 'index.php?name=account&op=edithome')['body'], 'savehome');
+    $send = fn(array $pairs, array $set = []): int => getRouteReply('anna', 'POST', 'index.php?name=account', getRoutePairs($pairs, $set))['code'];
+    $out = ['site' => [$send($form(), $typed), $row(), $shown($form())], 'again' => []];
+    for ($i = 0; $i < 3; $i++) $out['again'][] = [$send($form()), $row(), $shown($form())];
+    $card = getRouteReply('boris', 'GET', 'index.php?name=account&op=view&uname=anna')['body'];
+    $out['card'] = [$deep($card), $has($card, '&lt;script&gt;alert(1)&lt;/script&gt;', '&quot;&#039;&gt;&lt;b&gt;', 'href="https://example.com/qa?x=1&amp;y=2"', 'Q&amp;A',
+        'R&amp;D shop', '<script>alert(1)</script>')];
+    $topic = getRouteReply('boris', 'GET', 'index.php?name=forum&op=view&id=761')['body'];
+    $out['topic'] = [$deep($topic), $has($topic, '&quot;&#039;&gt;&lt;b&gt;', 'href="https://example.com/qa?x=1&amp;y=2"')];
+    $out['cut'] = [$send($form(), ['occ' => str_repeat('я', 99).'&x']), $row()[1] === str_repeat('я', 99).'&', $send($form(), $typed)];
+    $edit = fn(): array => getRouteInputs(getRouteReply('root', 'GET', 'admin.php?name=account&op=add&id=2')['body'], 'addsave');
+    $post = fn(array $pairs, array $set = []): array => getRouteReply('root', 'POST', 'admin.php', getRoutePairs($pairs, $set));
+    $out['panel'] = [$shown($edit())];
+    for ($i = 0; $i < 2; $i++) $out['panel'][] = [$post($edit())['code'], $row()];
+    $fresh = ['site' => 'https://example.com/p?a=1&b=2', 'occ' => 'A&B <i>"p"</i>', 'from' => 'O\'Hara & <Co>', 'inter' => '<b>, &amp;'];
+    $out['write'] = [$post($edit(), $fresh)['code'], $row(), $shown($edit())];
+    $bad = $post($edit(), ['pass' => 'x', 'pass2' => 'y', 'occ' => 'Typed & <kept>', 'site' => 'example.com/?q=1&r=2']);
+    $out['back'] = [$shown(getRouteInputs($bad['body'], 'addsave')), $row()];
+    $list = getRouteReply('root', 'GET', 'admin.php?name=account&search=2&chng=anna')['body'];
+    $out['list'] = [$deep($list), str_contains($list, 'href="https://example.com/p?a=1&amp;b=2"')];
+    return $out;
+}
+
+# A refused save of the public form and of the panel takes back the file it stored, a preview keeps it for the save that follows, a saved replacement removes the old file
+# An avatar leaves when its member uploads another, takes a preset or is deleted; a picture another member carries, a legacy name and the preset itself stay
+function getRouteLeave(PDO $pdo, string $work): array {
+    $pre = RPREF.'_';
+    $conf = require $work.'/config/fields.php';
+    $conf['fields']['account'] = [];
+    setRouteFile($work.'/config/fields.php', $conf);
+    if (is_file($work.'/config/local.php')) unlink($work.'/config/local.php');
+    $png = (string)file_get_contents($work.'/upload.png');
+    $file = fn(): CURLFile => new CURLFile($work.'/upload.png', 'image/png', 'upload.png');
+    $news = function () use ($work): array {
+        clearstatcache();
+        return array_map('basename', glob($work.'/uploads/node/news/*-*.*') ?: []);
+    };
+    $slot = fn(string $html): string => preg_match('#<input\b[^>]*name="apath0"[^>]*>#', $html, $tag) && preg_match('#value="([^"]*)"#', $tag[0], $hit) ? $hit[1] : '?';
+    $cover = ['asset[0][role]' => 'cover', 'asset[0][id]' => '', 'afile0' => $file()];
+    $text = ['intro' => 'Intro of a leave', 'body' => 'Body of a leave'];
+    $tok = getRouteToken(getRouteReply('anna', 'GET', 'index.php?name=news&op=add')['body'], 'name="action"');
+    $was = $news();
+    $bad = getRouteReply('anna', 'POST', 'index.php?name=news&op=add', ['title' => '', 'action' => 'submit', 'token' => $tok] + $text + $cover);
+    $out = ['site' => [$bad['code'], array_values(array_diff($news(), $was)), $slot($bad['body'])]];
+    $cover['afile0'] = $file();
+    $prev = getRouteReply('anna', 'POST', 'index.php?name=news&op=add', ['title' => 'Leave preview', 'action' => 'preview', 'token' => $tok] + $text + $cover);
+    $kept = array_values(array_diff($news(), $was));
+    $out['preview'] = [$prev['code'], count($kept), $slot($prev['body']) === ($kept[0] ?? '-')];
+    $form = getRouteReply('root', 'GET', 'admin.php?name=node&op=add&type=news')['body'];
+    $base = ['name' => 'node', 'op' => 'add', 'type' => 'news', 'token' => getRouteToken($form, 'add'), 'status' => '0'] + $text;
+    $was = $news();
+    $cover['afile0'] = $file();
+    $bad = getRouteReply('root', 'POST', 'admin.php', $base + ['title' => ''] + $cover);
+    $out['panel'] = [$bad['code'], array_values(array_diff($news(), $was)), $slot($bad['body'])];
+    $cover['afile0'] = $file();
+    $made = getRouteReply('root', 'POST', 'admin.php', $base + ['title' => 'Leave one'] + $cover);
+    $nid = (int)$pdo->query('SELECT id FROM '.$pre.'nodes WHERE title = \'Leave one\'')->fetchColumn();
+    $row = fn(): array => $pdo->query('SELECT id, src FROM '.$pre.'node_assets WHERE nid = '.$nid.' ORDER BY id')->fetchAll(PDO::FETCH_NUM);
+    [$aid, $first] = $row()[0] ?? [0, ''];
+    $out['made'] = [$made['code'], $nid > 0, in_array($first, $news(), true)];
+    $page = getRouteReply('root', 'GET', 'admin.php?name=node&op=edit&id='.$nid.'&type=news')['body'];
+    $edit = ['name' => 'node', 'op' => 'edit', 'id' => (string)$nid, 'type' => 'news', 'token' => getRouteToken($page, 'edit'), 'version' => getRouteField($page, 'version'),
+        'action' => 'save', 'asset[0][role]' => 'cover', 'asset[0][id]' => (string)$aid, 'apath0' => (string)$first] + $text;
+    $was = $news();
+    $bad = getRouteReply('root', 'POST', 'admin.php', $edit + ['title' => '', 'afile0' => $file()]);
+    $out['edit'] = [$bad['code'], array_values(array_diff($news(), $was)), $slot($bad['body']) === $first, in_array($first, $news(), true)];
+    $done = getRouteReply('root', 'POST', 'admin.php', $edit + ['title' => 'Leave one', 'afile0' => $file()]);
+    $next = (string)($row()[0][1] ?? '');
+    $out['swap'] = [$done['code'], $next !== '' && $next !== $first, in_array($first, $news(), true), in_array($next, $news(), true), count($row())];
+    $list = getRouteReply('root', 'GET', 'admin.php?name=node&type=news&status=0')['body'];
+    $gone = getRouteReply('root', 'POST', 'admin.php', ['name' => 'node', 'op' => 'delete', 'type' => 'news', 'id[]' => (string)$nid, 'status' => '0',
+        'token' => getRouteToken($page, 'edit')]);
+    $out['drop'] = [$gone['code'], (int)$pdo->query('SELECT COUNT(*) FROM '.$pre.'nodes WHERE id = '.$nid)->fetchColumn(), in_array($next, $news(), true), $list !== ''];
+    $dir = $work.'/uploads/avatars';
+    if (!is_dir($dir)) mkdir($dir, 0777, true);
+    file_put_contents($dir.'/gallery.png', $png);
+    $have = function () use ($dir): array {
+        clearstatcache();
+        return array_values(array_diff(scandir($dir) ?: [], ['.', '..']));
+    };
+    $on = function (string $name) use ($dir): bool {
+        clearstatcache();
+        return is_file($dir.'/'.$name);
+    };
+    $ava = fn(int $id = 2): string => (string)$pdo->query('SELECT avatar FROM '.$pre.'users WHERE id = '.$id)->fetchColumn();
+    $save = function (bool $load) use ($file): int {
+        $post = [];
+        foreach (getRouteInputs(getRouteReply('anna', 'GET', 'index.php?name=account&op=edithome')['body'], 'savehome') as [$name, $val]) $post[$name] = $val;
+        unset($post['avatar'], $post['userfile']);
+        return getRouteReply('anna', 'POST', 'index.php?name=account', $post + ($load ? ['userfile' => $file()] : []))['code'];
+    };
+    $pdo->exec('UPDATE '.$pre.'users SET avatar = \'gallery.png\' WHERE id IN (2, 4)');
+    $code = $save(true);
+    $one = $ava();
+    $out['legacy'] = [$code, $one !== '' && $one !== 'gallery.png', $on('gallery.png'), $on($one), str_ends_with($one, '-2.png')];
+    $code = $save(true);
+    $two = $ava();
+    $out['replace'] = [$code, $two !== $one, $on($one), $on($two)];
+    $out['plain'] = [$save(false), $ava() === $two, $on($two)];
+    $pdo->prepare('UPDATE '.$pre.'users SET avatar = ? WHERE id = 3')->execute([$two]);
+    $page = getRouteReply('anna', 'GET', 'index.php?name=account&op=edithome')['body'];
+    $name = preg_match('#<input\b[^>]*name="avatar"[^>]*value="([^"]+)"#', $page, $hit) ? $hit[1] : '';
+    $real = dirname(__DIR__, 2).'/public/templates/aurora/images/avatars/presets/'.$name;
+    $sum = is_file($real) ? sha1_file($real) : '';
+    $pick = fn(): int => getRouteReply('anna', 'POST', 'index.php?name=account&op=setavatar', ['avatar' => $name, 'token' => getRouteToken($page, 'savehome')])['code'];
+    $code = $pick();
+    $out['shared'] = [$code, $ava() === 'presets/'.$name, $on($two)];
+    $pdo->exec('UPDATE '.$pre.'users SET avatar = \'\' WHERE id = 3');
+    $pdo->prepare('UPDATE '.$pre.'users SET avatar = ? WHERE id = 2')->execute([$two]);
+    $code = $pick();
+    $out['preset'] = [$code, $ava() === 'presets/'.$name, $on($two), $sum !== '' && is_file($real) && sha1_file($real) === $sum];
+    $code = $save(true);
+    $last = $ava();
+    $out['after'] = [$code, $on($last), $sum !== '' && is_file($real) && sha1_file($real) === $sum];
+    $form = getRouteReply('root', 'GET', 'admin.php?name=account')['body'];
+    $gone = getRouteReply('root', 'POST', 'admin.php', ['name' => 'account', 'op' => 'delete', 'id[]' => '2', 'token' => getRouteToken($form, 'delete')]);
+    $out['member'] = [$gone['code'], (int)$pdo->query('SELECT COUNT(*) FROM '.$pre.'users WHERE id = 2')->fetchColumn(), $on($last)];
+    $gone = getRouteReply('root', 'POST', 'admin.php', ['name' => 'account', 'op' => 'delete', 'id[]' => '4', 'token' => getRouteToken($form, 'delete')]);
+    $out['gallery'] = [$gone['code'], (int)$pdo->query('SELECT COUNT(*) FROM '.$pre.'users WHERE id = 4')->fetchColumn(), $have()];
+    return $out;
+}
+
 # The private messages and the signature on the file route: both sides, a deleted side, a third account, a guest and a moderator, the previews and the writers that bind a name
 function getRouteAccount(PDO $pdo): array {
     global $rwork;
@@ -3211,6 +3398,209 @@ function getRouteForms(string $work): array {
         "'blocker_cookie' => 'probecook'", "'ttl' => '777'", "'url_get' => '".$own['url_get']."'", "'url_post' => '".$own['url_post']."'", "'mail' => '".$own['mail']."'",
         "'mail_w' => '".$own['mail_w']."'", "'block' => '".$own['block']."'"]);
     $out['secret'] = strlen((string)((require $work.'/config/security.php')['security']['secret'] ?? ''));
+    return $out;
+}
+
+# The refuse run: no ban and no report mail behind the hack page, no captcha on the contact form, so each request answers for its own rule alone
+function addRouteRefuseConf(string $work): void {
+    $data = require $work.'/config/security.php';
+    $data['security'] = array_replace($data['security'], ['block' => '0', 'mail' => '0', 'mail_w' => '0', 'error' => '0']);
+    $data['security']['captcha'] = array_replace($data['security']['captcha'], ['active' => '0']);
+    setRouteFile($work.'/config/security.php', $data);
+    if (is_file($work.'/config/local.php')) unlink($work.'/config/local.php');
+}
+
+# The number inputs of the form that carries the op, by name, each once
+function getRouteNumbers(string $html, string $op): array {
+    preg_match_all('#<form\b.*?</form>#s', $html, $all);
+    foreach ($all[0] as $form) {
+        if (!preg_match('#name="op"\s+value="'.preg_quote($op, '#').'"#', $form)) continue;
+        preg_match_all('#<input\b[^>]*type="number"[^>]*>#s', $form, $tags);
+        $out = [];
+        foreach ($tags[0] as $tag) if (preg_match('#name="([^"]*)"#', $tag, $hit)) $out[html_entity_decode($hit[1], ENT_QUOTES)] = true;
+        return array_keys($out);
+    }
+    return [];
+}
+
+# The refusals over real requests: a contact message past the room of a text, every number field of the settings forms, and the status of the pages setExit() prints
+function getRouteRefuse(PDO $pdo, string $work): array {
+    global $rport;
+    $mails = static fn(): int => (int)$pdo->query('SELECT COUNT(*) FROM '.RPREF.'_mail WHERE kind = \'contact\'')->fetchColumn();
+    $send = static function (string $text) use ($mails, $rport): array {
+        $page = getRouteReply('', 'GET', 'index.php?name=contact')['body'];
+        $path = preg_match('#<form\b[^>]*action="([^"]*)"[^>]*>(?:(?!</form>).)*name="send"#s', $page, $hit) ? html_entity_decode($hit[1]) : '';
+        $was = $mails();
+        $one = getRouteReply('', 'POST', str_replace('http://127.0.0.1:'.$rport.'/', '', $path ?: 'index.php?name=contact'),
+            ['token' => getRouteToken($page, 'name="send"'), 'send' => '1', 'sname' => 'Probe', 'semail' => 'probe@example.com', 'message' => $text], [], false);
+        return [$one['code'], $mails() - $was, str_contains($one['body'], 'Текст длиннее, чем вмещает это поле'), str_contains($one['body'], substr($text, 0, 200))];
+    };
+    $out = ['contact' => ['over' => $send(str_repeat('a', 65536)), 'wide' => $send(str_repeat('я', 32768)), 'fit' => $send(str_repeat('я', 32767).'a')]];
+    $hash = static function () use ($work): string {
+        $sum = '';
+        foreach (glob($work.'/config/*.php') ?: [] as $file) if (basename($file) !== 'local.php') $sum .= basename($file).sha1_file($file);
+        return sha1($sum);
+    };
+    $forms = ['comments' => ['name=comments&op=config', 'save'], 'config' => ['name=config', 'save'], 'favorites' => ['name=favorites&op=config', 'save'],
+        'lang' => ['name=lang&op=config', 'configsave'], 'logs' => ['name=logs&op=config', 'configsave'], 'mail' => ['name=newsletter&op=mailconf', 'mailsave'],
+        'newsletter' => ['name=newsletter&op=config', 'configsave'], 'privat' => ['name=privat&op=config', 'save'], 'job' => ['name=scheduler&op=add&job=dbbackup', 'save'],
+        'limit' => ['name=scheduler&op=add&job=nodepublish', 'save'], 'security' => ['name=security&op=config', 'configsave'],
+        'uploads' => ['name=uploads&op=config', 'configsave'], 'account' => ['name=account&op=config', 'save'], 'changelog' => ['name=changelog&op=config', 'configsave'],
+        'forum' => ['name=forum&op=config', 'configsave'], 'rss' => ['name=rss&tab=1', 'save'],
+        'search' => ['name=search&op=config', 'save'], 'sitemap' => ['name=sitemap&op=config', 'configsave'], 'voting' => ['name=voting&op=config', 'configsave']];
+    $form = static function (string $html, string $op): string {
+        preg_match_all('#<form\b.*?</form>#s', $html, $all);
+        foreach ($all[0] as $one) {
+            if (preg_match('#name="op"\s+value="'.$op.'"#', $one)) return $one;
+            if (preg_match('#^<form\b[^>]*action="[^"]*op='.$op.'"#', $one)) return str_replace('</form>', '<input type="hidden" name="op" value="'.$op.'"></form>', $one);
+        }
+        return '';
+    };
+    $out['forms'] = [];
+    $pairs = [];
+    $paths = [];
+    foreach ($forms as $key => [$url, $op]) {
+        $body = $form(getRouteReply('root', 'GET', 'admin.php?'.$url)['body'], $op);
+        $pairs[$key] = getRouteInputs($body, $op);
+        $paths[$key] = 'admin.php?'.explode('&', $url)[0].'&op='.$op;
+        $nums = getRouteNumbers($body, $op);
+        $lost = [];
+        $mute = [];
+        foreach ($nums as $name) {
+            foreach (['abc', '-5', str_repeat('9', 20)] as $bad) {
+                $was = $hash();
+                $one = getRouteReply('root', 'POST', $paths[$key], getRoutePairs($pairs[$key], [$name => $bad]));
+                if ($hash() !== $was) $lost[] = $name.'='.$bad;
+                if ($bad !== 'abc') continue;
+                $next = getRouteReply('root', 'GET', 'admin.php?'.$url);
+                if (!str_contains($one['body'].$next['body'], ' принимает число от ')) $mute[] = $name;
+            }
+        }
+        getRouteReply('root', 'POST', $paths[$key], getRoutePairs($pairs[$key]));
+        $pass = !str_contains(getRouteReply('root', 'GET', 'admin.php?'.$url)['body'], ' принимает число от ');
+        $out['forms'][$key] = ['nums' => $nums, 'lost' => $lost, 'mute' => $mute, 'pass' => $pass];
+    }
+    $text = static fn(string $name): string => (string)file_get_contents($work.'/config/'.$name.'.php');
+    $post = static function (string $key, array $set) use ($pairs, $paths, $hash): bool {
+        $was = $hash();
+        getRouteReply('root', 'POST', $paths[$key], getRoutePairs($pairs[$key], $set));
+        return $hash() === $was;
+    };
+    $out['bound'] = [$post('comments', ['send' => '86401']), $post('favorites', ['favorites' => '0']), $post('config', ['pager_rows' => '101']),
+        $post('uploads', ['size[]' => '0']), $post('account', ['amaxsize' => '1.555']), $post('job', ['lock_timeout' => '59'])];
+    $out['cross'] = [$post('rss', ['min' => '50', 'max' => '10']), $post('rss', ['min' => '10', 'max' => '10']), $post('config', ['live_site' => '4']),
+        $post('config', ['live_site' => '0']), str_contains($text('global'), "'site' => '0'"), $post('config', ['live_site' => '5']),
+        str_contains($text('global'), "'site' => '5'")];
+    $out['saved'] = [[$post('comments', ['send' => '45']), str_contains($text('comments'), "'send' => '45'")],
+        [$post('favorites', ['favorites' => '321']), str_contains($text('favorites'), "'favorites' => '321'")],
+        [$post('config', ['pager_rows' => '20']), str_contains($text('global'), "'rows' => '20'")],
+        [$post('account', ['amaxsize' => '2,5']), str_contains($text('users'), "'amaxsize' => '2621440'")],
+        [$post('comments', ['rows' => '']), str_contains($text('comments'), "'rows' => ''")]];
+    $conf = require $work.'/config/global.php';
+    $name = $conf['user_c'].'-'.(require $work.'/config/security.php')['security']['blocker_cookie'];
+    $page = static fn(array $one, string $word): array => [$one['code'], str_contains($one['body'], $word)];
+    $out['exit'] = ['hack' => $page(getRouteReply('', 'GET', 'index.php?name=news&q=%3Cscript%3E'), 'Попытка взлома'),
+        'warn' => $page(getRouteReply('', 'GET', 'index.php?name=news&q='.str_repeat('a', 2100)), 'Запрещенное действие'),
+        'ban' => $page(getRouteReply('ghost', 'GET', 'index.php', [], ['Cookie: '.$name.'=block']), 'Вам запрещён доступ на сайт'),
+        'lost' => getRouteReply('', 'GET', 'index.php?error=404')['code'], 'down' => getRouteReply('', 'GET', 'index.php?error=503')['code'],
+        'home' => getRouteReply('', 'GET', 'index.php')['code']];
+    setRouteFile($work.'/config/global.php', array_replace($conf, ['close' => '1']));
+    if (is_file($work.'/config/local.php')) unlink($work.'/config/local.php');
+    $out['exit']['closed'] = getRouteReply('', 'GET', 'index.php')['code'];
+    return $out;
+}
+
+# The loose mode clears the extra fields of a profile and turns the captcha off, so the forms of the panel save by their own fields alone
+function addRouteLooseConf(string $work): void {
+    $data = require $work.'/config/fields.php';
+    $data['fields']['account'] = [];
+    setRouteFile($work.'/config/fields.php', $data);
+    $data = require $work.'/config/security.php';
+    $data['security']['captcha'] = array_replace($data['security']['captcha'], ['active' => '0']);
+    setRouteFile($work.'/config/security.php', $data);
+    if (is_file($work.'/config/local.php')) unlink($work.'/config/local.php');
+}
+
+# The loose ends over real requests: a journal page past the last, the address of a job, a legacy name in the file window, a forged moderation, four forms of the panel
+function getRouteLoose(PDO $pdo, string $work): array {
+    global $rport;
+    $pre = RPREF.'_';
+    $one = fn(string $sql): mixed => $pdo->query($sql)->fetchColumn();
+    $page = fn(string $who, string $path): string => getRouteReply($who, 'GET', $path)['body'];
+    $rows = fn(string $html): int => preg_match('#<tbody>(.*?)</tbody>#s', $html, $hit) ? (int)preg_match_all('#<tr\b#', $hit[1]) : 0;
+    $pick = fn(array $pairs, string $key): ?string => array_column($pairs, 1, 0)[$key] ?? null;
+    $lines = '';
+    for ($i = 0; $i < 30; $i++) $lines .= json_encode(['ts' => date('c', time() - 600 + $i), 'level' => 'error', 'chan' => 'warn', 'msg' => 'Loose '.$i, 'ip' => '127.0.0.1'])."\n";
+    file_put_contents($work.'/logs/warn.log', $lines, FILE_APPEND);
+    $out = ['logs' => [$rows($page('root', 'admin.php?name=logs&op=logview&file=warn')), $rows($page('root', 'admin.php?name=logs&op=logview&file=warn&num=99'))]];
+    $job = $page('root', 'admin.php?name=scheduler&op=add');
+    $type = (preg_match('#<input\b[^>]*id="f-url"[^>]*>#', $job, $hit) && preg_match('#type="([a-z]+)"#', $hit[0], $kind)) ? $kind[1] : '';
+    $sent = getRoutePairs(getRouteInputs($job, 'save'), ['job' => 'loosejob', 'title' => 'Loose job', 'url' => '/index.php?name=news', 'priority' => '777']);
+    $code = getRouteReply('root', 'POST', 'admin.php', $sent)['code'];
+    $out['job'] = [$type, $code, (string)((require $work.'/config/scheduler.php')['scheduler']['jobs']['loosejob']['settings']['url'] ?? '')];
+    copy($work.'/upload.png', $work.'/uploads/node/news/del.png');
+    $form = str_replace('\\/', '/', html_entity_decode($page('root', 'index.php?name=news&op=add'), ENT_QUOTES));
+    $addr = preg_match('#"token":"([a-f0-9]{64})","upload":"[^"]*","files":"([^"]*)"#', $form, $hit) ? ltrim(str_replace('http://127.0.0.1:'.$rport, '', $hit[2]), '/') : '';
+    $list = json_decode(getRouteReply('root', 'POST', $addr, ['token' => $hit[1] ?? ''])['body'], true)['files'] ?? [];
+    $file = fn(string $name): array => array_values(array_filter($list, fn(array $v): bool => $v['file'] === $name))[0] ?? [];
+    $look = function (array $row): array {
+        $code = fn(string $url): int => ($url === '') ? 0 : getRouteReply('root', 'GET', ltrim($url, '/'))['code'];
+        return [$row !== [], $code((string)($row['url'] ?? '')), $code((string)($row['thumb'] ?? '')), !empty($row['able']['preview']), !empty($row['able']['download']),
+            !empty($row['able']['insert'])];
+    };
+    $out['legacy'] = [$look($file('del.png')), $look($file('att-aaaaaaaaaa.png'))];
+    $pdo->exec('INSERT INTO '.$pre.'comment (id, pid, cid, modul, time, uid, name, ip, body, status, shown) VALUES'
+        .' (931, 0, 101, \'news\', NOW(), 2, \'anna\', \'127.0.0.1\', \'Loose text\', 1, NOW())');
+    $ctok = fn(string $who): string => preg_match('#name="sl-token" content="([a-f0-9]{64})"#', $page($who, 'index.php?name=news&op=view&id=101'), $hit) ? $hit[1] : '';
+    $act = fn(string $who, string $query): int => getRouteReply($who, 'POST', 'index.php?go=1&op='.$query, ['token' => $ctok($who)])['code'];
+    $live = fn(): int => (int)$one('SELECT COUNT(*) FROM '.$pre.'comment WHERE id = 931 AND deleted IS NULL AND status = 1');
+    $out['forged'] = [$act('boris', 'deleteComment&id=931'), $act('boris', 'updateCommentStatus&id=931&typ=0&numb=1'), $act('boris', 'deleteComment&id=999999'), $live(),
+        $act('root', 'updateCommentStatus&id=999999&typ=0&numb=1'), $act('root', 'deleteComment&id=931'), $live()];
+    preg_match_all('#<form\b.*?</form>#s', $page('root', 'admin.php?name=newsletter&op=mailconf'), $all);
+    $mail = array_values(array_filter($all[0], fn(string $v): bool => str_contains($v, 'name="mailto"')))[0] ?? '';
+    preg_match_all('#<(input|button)\b[^>]*name="op"\s+value="([a-z]+)"#', $mail, $ops, PREG_SET_ORDER);
+    $out['mail'] = array_map(fn(array $v): string => $v[1].':'.$v[2], $ops);
+    $pass = ['pwd' => 'Loose-pass-7x!', 'pwdtwo' => 'Loose-pass-7x!'];
+    $blank = fn(): array => getRouteInputs($page('root', 'admin.php?name=admins&op=add'), 'save');
+    $post = fn(array $pairs, array $set = []): array => getRouteReply('root', 'POST', 'admin.php?name=admins&op=save', getRoutePairs($pairs, $set));
+    $code = $post($blank(), ['aname' => 'qalt7adm', 'email' => 'qalt7adm@probe.test', 'url' => 'https://Example.com/a?x=1&y=2'] + $pass)['code'];
+    $aid = (int)$one('SELECT id FROM '.$pre.'admins WHERE name = \'qalt7adm\'');
+    $url = fn(): string => (string)$one('SELECT url FROM '.$pre.'admins WHERE id = '.$aid);
+    $edit = fn(): array => getRouteInputs($page('root', 'admin.php?name=admins&op=add&id='.$aid), 'save');
+    $out['admin'] = [$code, $url(), $pick($edit(), 'url')];
+    for ($i = 0; $i < 2; $i++) $out['admin'][] = [$post($edit())['code'], $url()];
+    $bad = $post($blank(), ['aname' => 'qalt7two', 'email' => 'qalt7two@probe.test', 'url' => 'example.com/?q=1&r=2', 'pwd' => 'Loose-pass-7x!', 'pwdtwo' => 'other']);
+    $out['admin'][] = [$pick(getRouteInputs($bad['body'], 'save'), 'url'), (int)$one('SELECT COUNT(*) FROM '.$pre.'admins WHERE name = \'qalt7two\'')];
+    $rank = fn(): string => (string)$one('SELECT `rank` FROM '.$pre.'users WHERE id = 2');
+    $card = fn(): array => getRouteInputs($page('root', 'admin.php?name=account&op=add&id=2'), 'addsave');
+    $send = fn(array $set): array => getRouteReply('root', 'POST', 'admin.php', getRoutePairs($card(), $set));
+    $bad = $send(['pass' => 'x', 'pass2' => 'y', 'rank' => 'R&D "lead"']);
+    $out['rank'] = [$pick(getRouteInputs($bad['body'], 'addsave'), 'rank'), $rank(), $send(['rank' => 'R&D "lead"'])['code'], $rank(), $pick($card(), 'rank')];
+    $pdo->exec('INSERT INTO '.$pre.'blocks (id, bkey, title, content, url, bpos, weight, status, refresh, time, lang, bfile, view, expire, action, which, param) VALUES'
+        .' (170, \'\', \'Timed\', \'timed text\', \'\', \'l\', 8, 0, 0, 0, \'\', \'\', 0, NOW() + INTERVAL 40 DAY, \'d\', \'all\', \'\')');
+    $term = fn(): mixed => $one('SELECT expire FROM '.$pre.'blocks WHERE id = 170');
+    $save = function (array $set) use ($page): array {
+        $pairs = getRouteInputs($page('root', 'admin.php?name=blocks&op=edit&id=170'), 'editsave');
+        $rep = getRouteReply('root', 'POST', 'admin.php', array_replace(getRoutePairs($pairs), ['content' => 'timed text'], $set));
+        return [array_column($pairs, 1, 0)['expire'] ?? null, $rep['code']];
+    };
+    $till = $term();
+    $out['term'] = [$save([]), $till !== null && $term() === $till];
+    $save(['expire' => '5']);
+    $out['term'][] = (int)$one('SELECT expire > NOW() + INTERVAL 4 DAY AND expire <= NOW() + INTERVAL 5 DAY FROM '.$pre.'blocks WHERE id = 170');
+    $save(['expire' => '0']);
+    $out['term'][] = $term();
+    mkdir($work.'/uploads/avatars', 0777, true);
+    foreach (['ava-aaaaaaaaaa-2.png', 'shared-bbbbbbbbbb-3.png'] as $name) copy($work.'/upload.png', $work.'/uploads/avatars/'.$name);
+    $pdo->exec('UPDATE '.$pre.'users SET avatar = \'ava-aaaaaaaaaa-2.png\' WHERE id = 2');
+    $pdo->exec('UPDATE '.$pre.'users SET avatar = \'shared-bbbbbbbbbb-3.png\' WHERE id IN (3, 4)');
+    $pdo->exec('DELETE FROM '.$pre.'admins');
+    $made = fn(string $name): int => getRouteReply('', 'POST', 'admin.php', ['op' => 'add_admin', 'token' => getRouteToken($page('', 'admin.php'), 'add_admin'), 'aname' => $name,
+        'aurl' => 'example.com/?a=1&b=2', 'aemail' => $name.'@first.test', 'apwd' => 'Loose-pass-7x!', 'apwd2' => 'Loose-pass-7x!', 'auser_new' => '1'])['code'];
+    $out['first'] = [$made('anna'), (int)$one('SELECT COUNT(*) FROM '.$pre.'admins'), (string)$one('SELECT url FROM '.$pre.'admins LIMIT 1'),
+        is_file($work.'/uploads/avatars/ava-aaaaaaaaaa-2.png'), (string)$one('SELECT avatar FROM '.$pre.'users WHERE name = \'anna\'')];
+    $pdo->exec('DELETE FROM '.$pre.'admins');
+    array_push($out['first'], $made('boris'), is_file($work.'/uploads/avatars/shared-bbbbbbbbbb-3.png'));
     return $out;
 }
 
@@ -3916,6 +4306,8 @@ function getRouteMaster(PDO $pdo, string $work): array {
     unset($out['body']);
     $moder = getRouteReply('moder', 'GET', 'admin.php?name=master');
     $out['moder'] = str_contains($moder['body'], 'inbox/8.0.');
+    $bads = array_map(fn(string $v): int => $post('save', ['silent' => $v, 'keep' => '365', 'limit' => '7']), ['abc', '-5', str_repeat('9', 20), '3651']);
+    $out['refuse'] = [$bads, is_file($work.'/config/master.php')];
     $out['save'] = $post('save', ['silent' => '90', 'keep' => '365', 'limit' => '7']);
     $out['config'] = is_file($work.'/config/master.php') ? (require $work.'/config/master.php') : [];
     $sched = require $work.'/config/scheduler.php';
@@ -4145,7 +4537,7 @@ function getRoutePageLayout(array $miss): array {
     ]]];
 }
 
-# The page run: the layout, the rows of the registry and a draft with a counter of links of 3, a new page, a page of the slot of the home module and a section more on home
+# The page run: the layout, the rows of the registry, a draft with a counter of links of 3, a new page, a slot page of the home module, a section more on home, recommend for club
 function addRoutePageConf(PDO $pdo, string $work): void {
     setRouteFile($work.'/config/layout.php', getRoutePageLayout([['id' => 40, 'type' => 'hero', 'on' => true, 'who' => '0']]));
     $rows = [['about-us', 'page', 10, 1], ['about', 'page', 10, 0], ['members', 'page', 11, 1], ['hidden', 'page', 12, 1], ['gone-page', 'page', 15, 2],
@@ -4158,6 +4550,9 @@ function addRoutePageConf(PDO $pdo, string $work): void {
     $draft['pages'][21] = array_replace($draft['pages'][14], ['title' => 'Blank', 'sections' => [['id' => 42, 'type' => 'module', 'on' => true, 'module' => '']]]);
     $draft['pages'][1]['sections'][] = ['id' => 41, 'type' => 'hero', 'on' => true, 'who' => '0'];
     file_put_contents($work.'/layout/draft.json', json_encode(['layout' => $draft, 'link' => 3]));
+    $mods = require $work.'/config/modules.php';
+    $mods['modules']['recommend'] = array_replace($mods['modules']['recommend'], ['active' => '1', 'view' => '1', 'group' => '1']);
+    setRouteFile($work.'/config/modules.php', $mods);
 }
 
 # The child pageext boots the core on the scratch configuration: the links of the draft it signs, and the sitemap with the pages that have an address of their own
@@ -4199,7 +4594,7 @@ function getRoutePageData(): array {
     return $out;
 }
 
-# A page of the layout over real requests, never followed: its address, its former one and its name, the gone one, the audience, the robots, the page 404 and the draft
+# A page of the layout over real requests, never followed: its address, former one and name, the gone one, the audience, the robots, the page 404, the draft; then closed modules
 function getRoutePage(string $work): array {
     global $rport;
     $site = 'http://127.0.0.1:'.$rport;
@@ -4223,6 +4618,14 @@ function getRoutePage(string $work): array {
         $out['pages'][$path] = $ask($path);
     }
     $out['pages']['members:anna'] = $ask('members', 'anna');
+    $word = static fn(string $key): string => preg_match("#define\('".$key."', *'([^'<]+)#", (string)file_get_contents(BASE_DIR.'/lang/ru.php'), $hit) ? $hit[1] : '?';
+    $shut = static function (string $name, string $who) use ($word): array {
+        $one = getRouteReply($who, 'GET', 'index.php?name='.$name);
+        return [$one['code'], str_contains($one['body'], $word('_MODULEUSERS')), str_contains($one['body'], $word('_MODULECLOSED')),
+            str_contains($one['body'], $word('_ADDITIONALYGRP').': club')];
+    };
+    $out['closed'] = ['none' => [$shut('privat', ''), $shut('privat', 'boris')],
+        'club' => [$shut('recommend', ''), $shut('recommend', 'boris'), $shut('recommend', 'anna')]];
     $out['draft'] = [
         'about' => $ask('index.php?name=page-10&draft='.$tok['about']), 'path' => $ask('about-us?draft='.$tok['about']),
         'fresh' => $ask('index.php?name=page-20&draft='.$tok['fresh']), 'home' => $ask('index.php?name=page-1&draft='.$tok['home']),
@@ -4261,7 +4664,7 @@ function addRouteBlockConf(PDO $pdo, string $work): void {
     $pdo->exec('UPDATE '.$pre.'nodes SET body = CONCAT(body, \'\n\n[block=98]\n\n[block=97]\n\n`[block=98]` coded\') WHERE id IN (102, 201)');
 }
 
-# The blocks over real requests: the columns of a type and of a page, the expired block, the lost file, the free blocks in a trusted text and the panel writing the order
+# The blocks over real requests: the columns of a type and of a page, the expired block, the lost file, the free blocks in a trusted text, the panel writing order, term and title
 function getRouteBlocks(PDO $pdo): array {
     $pre = RPREF.'_';
     $one = fn(string $sql): mixed => $pdo->query($sql)->fetchColumn();
@@ -4367,6 +4770,29 @@ function getRouteBlocks(PDO $pdo): array {
     $insp = $page('root', 'admin.php?name=layout&op=pick&sel=page:13&page=13');
     $home = $page('root', 'admin.php?name=layout&op=pick&sel=page:1&page=1');
     $out['columns'] = [str_contains($insp, 'name=node&amp;op=type&amp;type=docs'), str_contains($insp, 'field[side]'), str_contains($home, 'field[side]')];
+    $pdo->exec('INSERT INTO '.$pre.'blocks (id, bkey, title, content, url, bpos, weight, status, refresh, time, lang, bfile, view, expire, action, which, param) VALUES'
+        .' (70, \'\', \'Timed\', \'timed text\', \'\', \'l\', 8, 0, 0, 0, \'\', \'\', 0, NOW() + INTERVAL 40 DAY, \'d\', \'all\', \'\'),'
+        .' (71, \'\', \'Plain\', \'plain text\', \'\', \'l\', 9, 0, 0, 0, \'\', \'\', 0, NULL, \'d\', \'all\', \'\')');
+    $save = function (int $bid, array $set) use ($page): array {
+        $pairs = getRouteInputs($page('root', 'admin.php?name=blocks&op=edit&id='.$bid), 'editsave');
+        $rep = getRouteReply('root', 'POST', 'admin.php', array_replace(getRoutePairs($pairs), ['content' => 'kept text'], $set));
+        return [in_array('expire', array_column($pairs, 0), true), $rep['code'], $rep['body']];
+    };
+    $till = $one('SELECT expire FROM '.$pre.'blocks WHERE id = 70');
+    [$field, $code] = $save(70, ['title' => 'Timed anew', 'content' => 'timed text anew', 'bpos' => 'r']);
+    $out['term'] = [$field, $code, (string)$one('SELECT CONCAT(title, \'|\', content, \'|\', bpos) FROM '.$pre.'blocks WHERE id = 70'),
+        $till !== null && $one('SELECT expire FROM '.$pre.'blocks WHERE id = 70') === $till];
+    [$field, $code] = $save(71, ['expire' => '0']);
+    array_push($out['term'], $field, $code, $one('SELECT expire FROM '.$pre.'blocks WHERE id = 71'));
+    $save(71, ['expire' => '5']);
+    $out['term'][] = (int)$one('SELECT expire > NOW() + INTERVAL 4 DAY AND expire <= NOW() + INTERVAL 5 DAY FROM '.$pre.'blocks WHERE id = 71');
+    $said = preg_match("#define\('_CERROR', *'([^']+)'\)#", (string)file_get_contents(BASE_DIR.'/lang/ru.php'), $hit) ? $hit[1] : '?';
+    $bare = getRouteReply('root', 'POST', 'admin.php?name=blocks', ['op' => 'addsave', 'token' => getRouteToken($page('root', 'admin.php?name=blocks&op=add'), 'addsave'),
+        'title' => '', 'content' => 'untitled text', 'bpos' => 'l', 'status' => '0', 'view' => '0', 'expire' => '0', 'action' => 'd']);
+    [, $code, $body] = $save(70, ['title' => ' ']);
+    $out['bare'] = [$bare['code'], str_contains($bare['body'], $said), str_contains($bare['body'], 'untitled text'),
+        (int)$one('SELECT COUNT(*) FROM '.$pre.'blocks WHERE content = \'untitled text\''), $code, str_contains($body, $said),
+        (string)$one('SELECT title FROM '.$pre.'blocks WHERE id = 70')];
     return $out;
 }
 
@@ -4657,6 +5083,8 @@ try {
     if (($argv[2] ?? '') === 'journal') addRouteJournalConf($rpdo, $rwork);
     if (($argv[2] ?? '') === 'secrets') addRouteSecretConf($rpdo, $rwork);
     if (($argv[2] ?? '') === 'forms') addRouteFormConf($rwork);
+    if (($argv[2] ?? '') === 'refuse') addRouteRefuseConf($rwork);
+    if (($argv[2] ?? '') === 'loose') addRouteLooseConf($rwork);
     if (($argv[2] ?? '') === 'address') addRouteAddressConf($rpdo, $rwork);
     if (($argv[2] ?? '') === 'parse') addRouteParseConf($rpdo, $rwork);
     if (($argv[2] ?? '') === 'build') addRouteBuildConf($rpdo, $rwork);
@@ -4737,6 +5165,16 @@ try {
         $report['runs']['email'] = getRouteEmail($rpdo, $rwork);
     } elseif (($argv[2] ?? '') === 'files') {
         $report['runs']['files'] = getRouteFiles($rpdo) + getRouteAccount($rpdo) + getRouteComment($rpdo) + getRouteUnused($rpdo);
+    } elseif (($argv[2] ?? '') === 'forum') {
+        $report['runs']['forum'] = getRouteForum($rpdo, $rwork);
+    } elseif (($argv[2] ?? '') === 'profile') {
+        $report['runs']['profile'] = getRouteProfile($rpdo);
+    } elseif (($argv[2] ?? '') === 'leave') {
+        $report['runs']['leave'] = getRouteLeave($rpdo, $rwork);
+    } elseif (($argv[2] ?? '') === 'refuse') {
+        $report['runs']['refuse'] = getRouteRefuse($rpdo, $rwork);
+    } elseif (($argv[2] ?? '') === 'loose') {
+        $report['runs']['loose'] = getRouteLoose($rpdo, $rwork);
     } else {
         $report['runs']['lists'] = getRouteLists($rpdo);
         $report['runs']['view'] = getRouteViewRuns($rpdo);

@@ -180,7 +180,7 @@ function add(string $name = '', array $sent = [], string $note = ''): void {
             'label_for' => 'f-url',
             'label_html' => _SCHEDULER_URL,
             'field_html' => $tpl->getHtmlFrag('input', [
-                'itype' => 'url',
+                'itype' => 'text',
                 'name_attr' => 'url',
                 'input_id' => 'f-url',
                 'value_attr' => $url,
@@ -335,7 +335,7 @@ function save(): void {
         $title = trim(getVar('post', 'title', 'text', ''));
         $link = trim((string)getVar('post', 'url', 'raw', ''));
         $path = str_starts_with($link, '/') && !str_starts_with($link, '//');
-        $url = $path ? filterText($link) : filterWebUrl($link);
+        $url = filterText($path ? $link : filterWebUrl($link));
         $isurl = $path ? !preg_match('#\s#', $link) : filter_var($url, FILTER_VALIDATE_URL) !== false;
         $sched = trim(getVar('post', 'schedule', 'raw', ''));
         $cfg = is_readable(CONFIG_DIR.'/scheduler.php') ? (require CONFIG_DIR.'/scheduler.php') : [];
@@ -351,6 +351,8 @@ function save(): void {
         $owner = '';
         foreach ($jobs as $jkey => $jval) if ($jkey !== $name && (int)($jval['priority'] ?? 100) === $priority) $owner = (string)($jval['title'] ?? $jkey);
         $cron = getSchedulerSchedule($sched);
+        $nums = checkNumPost(['priority' => [_PRIORITY, 1, 999], 'lock_timeout' => [_SCHEDULER_LOCK, 60, 86400], 'dump_age' => [_SEC_DUMP_AGE, 1, 3650]]
+            + (($limit !== null) ? ['limit' => [_SCHEDULER_LIMIT, 1, SCHED_LIMITS[$name]]] : []));
         $note = match (true) {
             $name === '' || $name !== $rawname => _SCHEDULER_BADKEY,
             $isnew && (isset($jobs[$name]) || isset(getSchedulerJobs()[$name])) => sprintf(_SCHEDULER_KEYUSE, $name),
@@ -358,6 +360,7 @@ function save(): void {
             !$issys && ($type !== 'custom' || !$isurl) => _SCHEDULER_NOURL,
             $cron === '' => _SCHEDULER_BADCRON,
             $limit !== null && ($limit < 1 || $limit > SCHED_LIMITS[$name]) => sprintf(_SCHEDULER_BADLIM, SCHED_LIMITS[$name] ?? 0),
+            $nums !== '' => $nums,
             $owner !== '' => sprintf(_SCHEDULER_PRIOUSE, $priority, htmlspecialchars($owner, ENT_QUOTES, 'UTF-8')),
             default => '',
         };

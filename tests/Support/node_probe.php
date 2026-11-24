@@ -1607,7 +1607,7 @@ function getProbeSvcGate(): array {
     $out['trace'] = getProbeTrace('gate')['bare'];
     $out['off'] = getProbeCall(fn(): int => $srv->updateNodeTypeStatus('gate', false, 2)->version);
     $out['delete'] = getProbeCall(fn(): null => $srv->deleteNodeType('gate', 3));
-    $out['kept'] = getProbeWalk($dir);
+    $out['kept'] = file_exists($dir);
     return $out;
 }
 
@@ -1684,7 +1684,7 @@ function getProbeSvcPort(): array {
     return $out;
 }
 
-# Delete: a material in the trash, a category and a user file each keep the type; a clean type leaves every area, its right leaves the administrators, its directory stays
+# Delete: a material in the trash, a category and a user file each keep the type; a clean type leaves every area with its empty folders, its right leaves the administrators
 function getProbeSvcDelete(PDO $pdo): array {
     $srv = getProbeService('boss');
     $pre = PREFIX_DB.'_';
@@ -1705,7 +1705,7 @@ function getProbeSvcDelete(PDO $pdo): array {
     $out['kept'] = getProbeTrace('files');
     $out['done'] = getProbeCall(fn(): null => $srv->deleteNodeType('files', $ver));
     $out['trace'] = getProbeTrace('files');
-    $out['walk'] = getProbeWalk(NODE_DIR.'/files');
+    $out['walk'] = [is_dir(NODE_DIR.'/files/thumb'), file_exists(NODE_DIR.'/files'), is_dir(NODE_DIR)];
     $out['admins'] = $pdo->query('SELECT id, modules FROM '.$pre.'admins ORDER BY id')->fetchAll(PDO::FETCH_KEY_PAIR);
     $out['reuse'] = getProbeCall(fn(): int => $srv->addNodeType('files', getProbeInput())->version);
     $out['again'] = getProbeCall(fn(): null => $srv->deleteNodeType('files', 1));
@@ -1948,7 +1948,25 @@ function getProbeMatFields(): array {
     ];
 }
 
-# Create and switch on the five types of the material run and put the files of three visitors into their upload directories
+# Put the files of three visitors into the upload directories of two types; every section starts from them, as a writer removes a file with its last row
+function addProbeMatStore(): void {
+    $png = base64_decode(PROBEPNG);
+    $pdf = "%PDF-1.4\n%%EOF\n";
+    $put = [
+        'news' => ['photo-abcdefghij-2.png' => $png, 'photo-bcdefghijk-3.png' => $png, 'legacy.png' => $png, 'notes-cdefghijkl-2.txt' => 'text',
+            'doc-abcdefghij-2.pdf' => $pdf, 'thumb/thumb-abcdefghij-2.png' => $png],
+        'files' => ['manual-abcdefghij-2.pdf' => $pdf, 'pic-abcdefghij-3.png' => $png, 'mine-abcdefghij-2.png' => $png],
+    ];
+    foreach ($put as $name => $list) {
+        foreach ($list as $file => $body) {
+            $path = NODE_DIR.'/'.$name.'/'.$file;
+            if (!is_dir(dirname($path))) mkdir(dirname($path), 0777, true);
+            if (!is_file($path)) file_put_contents($path, $body);
+        }
+    }
+}
+
+# Create and switch on the five types of the material run
 function addProbeMatTypes(): array {
     $srv = getProbeService('boss');
     $pro = getProbeProfiles();
@@ -1963,20 +1981,6 @@ function addProbeMatTypes(): array {
     ];
     $out = [];
     foreach ($defs as $name => $input) $out[$name] = getProbeCall(fn(): int => $srv->updateNodeTypeStatus($name, true, $srv->addNodeType($name, $input)->version)->version);
-    $png = base64_decode(PROBEPNG);
-    $pdf = "%PDF-1.4\n%%EOF\n";
-    $put = [
-        'news' => ['photo-abcdefghij-2.png' => $png, 'photo-bcdefghijk-3.png' => $png, 'legacy.png' => $png, 'notes-cdefghijkl-2.txt' => 'text',
-            'doc-abcdefghij-2.pdf' => $pdf, 'thumb/thumb-abcdefghij-2.png' => $png],
-        'files' => ['manual-abcdefghij-2.pdf' => $pdf, 'pic-abcdefghij-3.png' => $png, 'mine-abcdefghij-2.png' => $png],
-    ];
-    foreach ($put as $name => $list) {
-        foreach ($list as $file => $body) {
-            $path = NODE_DIR.'/'.$name.'/'.$file;
-            if (!is_dir(dirname($path))) mkdir(dirname($path), 0777, true);
-            file_put_contents($path, $body);
-        }
-    }
     return $out;
 }
 
@@ -2864,32 +2868,96 @@ function getProbeMaterialRuns(): array {
     $out['copies'] = $GLOBALS['mcopy'];
     $out['types'] = addProbeMatTypes();
     addProbeMatCats($pdo);
-    $out['create'] = getProbeMatCreate();
-    $out['update'] = getProbeMatUpdate();
-    $out['status'] = getProbeMatStatus();
-    $out['text'] = getProbeMatText();
-    $out['delete'] = getProbeMatDelete();
-    $out['sets'] = getProbeMatSets();
-    $out['files'] = getProbeMatFiles();
-    $out['tree'] = getProbeMatTree();
-    $out['publish'] = getProbeMatPublish();
-    $out['counters'] = getProbeMatCounters();
-    $out['assetops'] = getProbeMatAssetOps();
-    $out['categories'] = getProbeMatCategories();
-    $out['preview'] = getProbeMatPreview();
-    $out['attach'] = getProbeMatAttach();
-    $out['hook'] = getProbeMatHook();
-    $out['upload'] = ['moder' => getProbeChild('mupload', ['moder']), 'anna' => getProbeChild('mupload', ['anna']), 'legacy' => getProbeChild('mupload', ['legacy'])];
-    $out['trust'] = getProbeMatTrust();
-    $out['keep'] = getProbeMatKeep();
-    $out['integrity'] = getProbeMatIntegrity();
-    $out['award'] = getProbeMatAward();
-    $out['branch'] = getProbeMatBranch();
-    $out['cross'] = getProbeMatCross();
-    $out['model'] = getProbeMatModel();
-    $out['snap'] = getProbeMatSnap();
-    $out['term'] = getProbeMatTerm();
+    $runs = ['create' => 'getProbeMatCreate', 'update' => 'getProbeMatUpdate', 'status' => 'getProbeMatStatus', 'text' => 'getProbeMatText', 'delete' => 'getProbeMatDelete',
+        'sets' => 'getProbeMatSets', 'files' => 'getProbeMatFiles', 'tree' => 'getProbeMatTree', 'publish' => 'getProbeMatPublish', 'counters' => 'getProbeMatCounters',
+        'assetops' => 'getProbeMatAssetOps', 'categories' => 'getProbeMatCategories', 'preview' => 'getProbeMatPreview', 'attach' => 'getProbeMatAttach',
+        'hook' => 'getProbeMatHook', 'upload' => 'getProbeMatUpload', 'trust' => 'getProbeMatTrust', 'keep' => 'getProbeMatKeep', 'integrity' => 'getProbeMatIntegrity',
+        'award' => 'getProbeMatAward', 'branch' => 'getProbeMatBranch', 'cross' => 'getProbeMatCross', 'model' => 'getProbeMatModel', 'snap' => 'getProbeMatSnap',
+        'term' => 'getProbeMatTerm', 'left' => 'getProbeMatLeft'];
+    foreach ($runs as $key => $run) {
+        addProbeMatStore();
+        $out[$key] = $run();
+    }
     $out['log'] = getProbeLog();
+    return $out;
+}
+
+# The three upload children of the material run
+function getProbeMatUpload(): array {
+    return ['moder' => getProbeChild('mupload', ['moder']), 'anna' => getProbeChild('mupload', ['anna']), 'legacy' => getProbeChild('mupload', ['legacy'])];
+}
+
+# A file leaves with its last row: a replaced, a cleared and a deleted resource take it, while another resource, a text, a comment, a legacy name or a link keep it
+function getProbeMatLeft(): array {
+    $news = getProbeMatType('news');
+    $root = getProbeWriter('root');
+    $dir = NODE_DIR.'/news';
+    $png = base64_decode(PROBEPNG);
+    $names = ['swap-aaaaaaaaaa-2.png', 'swap-bbbbbbbbbb-2.png', 'side-cccccccccc-2.png', 'both-dddddddddd-2.png', 'text-eeeeeeeeee-2.png', 'html-ffffffffff-2.png',
+        'talk-gggggggggg-2.png', 'mute-hhhhhhhhhh-2.png', 'mini-iiiiiiiiii-2.png', 'thumb/mini-iiiiiiiiii-2.png', 'plain.png', 'link-jjjjjjjjjj-2.png', 'sub/deep-kkkkkkkkkk-2.png',
+        'ca_e-llllllllll-2.png', 'caXe-llllllllll-2.png'];
+    foreach ($names as $one) {
+        if (!is_dir(dirname($dir.'/'.$one))) mkdir(dirname($dir.'/'.$one), 0777, true);
+        file_put_contents($dir.'/'.$one, $png);
+    }
+    $have = function () use ($dir, $names): array {
+        clearstatcache();
+        return array_values(array_filter($names, fn(string $v): bool => is_file($dir.'/'.$v)));
+    };
+    $add = fn(array $set): Node => $root->addNode($news, getProbeIn(['cid' => 10] + $set), NodeStatus::Draft);
+    $img = fn(string $role, string $src, ?int $id = null, int $sort = 0): array => getProbeAsset($id, 'image', $role, $src, $sort);
+    $drop = fn(Node $node): array => getProbeCall(fn(): null => getProbeWriter('moder')->deleteNode($node->id, $node->version, getProbeCom()));
+    $out = ['start' => count($have()) === count($names)];
+    $one = $add(['assets' => [$img('cover', 'swap-aaaaaaaaaa-2.png'), $img('gallery', 'side-cccccccccc-2.png', null, 1)]]);
+    $cover = $one->assets[0]->id;
+    $side = $one->assets[1]->id;
+    $stale = getProbeCall(fn(): Node => $root->updateNode($one->id, getProbeKeepIn($one, ['assets' => [$img('cover', 'swap-bbbbbbbbbb-2.png', $cover)]]), 9));
+    $out['refused'] = [$stale['ok'], is_file($dir.'/swap-aaaaaaaaaa-2.png'), is_file($dir.'/side-cccccccccc-2.png')];
+    $one = $root->updateNode($one->id, getProbeKeepIn($one, ['assets' => [$img('cover', 'swap-bbbbbbbbbb-2.png', $cover), $img('gallery', 'side-cccccccccc-2.png', $side, 1)]]), 1);
+    $out['replace'] = [is_file($dir.'/swap-aaaaaaaaaa-2.png'), is_file($dir.'/swap-bbbbbbbbbb-2.png'), is_file($dir.'/side-cccccccccc-2.png')];
+    $one = $root->updateNode($one->id, getProbeKeepIn($one, ['assets' => [$img('cover', 'swap-bbbbbbbbbb-2.png', $cover)]]), 2);
+    $out['clear'] = [is_file($dir.'/side-cccccccccc-2.png'), is_file($dir.'/swap-bbbbbbbbbb-2.png')];
+    $out['rows'] = intval(getProbeValue('SELECT COUNT(*) FROM '.PREFIX_DB.'_node_assets WHERE nid = :id', ['id' => $one->id]));
+    $two = $add(['assets' => [$img('cover', 'both-dddddddddd-2.png')]]);
+    $twin = $add(['assets' => [$img('gallery', 'both-dddddddddd-2.png')]]);
+    $out['shared'] = [$drop($two)['ok'], is_file($dir.'/both-dddddddddd-2.png'), $drop($twin)['ok'], is_file($dir.'/both-dddddddddd-2.png')];
+    $add(['body' => 'See [attach=text-eeeeeeeeee-2.png align=left title=Photo]']);
+    $add(['intro' => '[usehtml]<img src="index.php?go=file&own=node&id=1&key=html-ffffffffff-2.png">[/usehtml]']);
+    $talk = $add([]);
+    $note = function (string $name, bool $gone) use ($talk): void {
+        $sql = 'INSERT INTO '.PREFIX_DB.'_comment (pid, cid, modul, time, uid, name, ip, body, status, shown, deleted) VALUES (0, :cid, \'news\', NOW(), 0, \'Probe\','
+            .' \'127.0.0.1\', :body, 1, NOW(), '.($gone ? 'NOW()' : 'NULL').')';
+        $GLOBALS['pdb']->getSqlQuery($sql, ['cid' => $talk->id, 'body' => 'See [attach='.$name.' align=left title=Photo]']);
+    };
+    $note('talk-gggggggggg-2.png', false);
+    $note('mute-hhhhhhhhhh-2.png', true);
+    $held = $add(['assets' => [$img('cover', 'text-eeeeeeeeee-2.png'), $img('gallery', 'html-ffffffffff-2.png'), $img('gallery', 'talk-gggggggggg-2.png', null, 1),
+        $img('gallery', 'mute-hhhhhhhhhh-2.png', null, 2)]]);
+    $out['named'] = [$drop($held)['ok'], is_file($dir.'/text-eeeeeeeeee-2.png'), is_file($dir.'/html-ffffffffff-2.png'), is_file($dir.'/talk-gggggggggg-2.png'),
+        is_file($dir.'/mute-hhhhhhhhhh-2.png')];
+    $mini = $add(['assets' => [$img('cover', 'mini-iiiiiiiiii-2.png'), $img('gallery', 'plain.png'), $img('gallery', 'sub/deep-kkkkkkkkkk-2.png', null, 1)]]);
+    $out['mini'] = [$drop($mini)['ok'], is_file($dir.'/mini-iiiiiiiiii-2.png'), is_file($dir.'/thumb/mini-iiiiiiiiii-2.png'), is_file($dir.'/plain.png'),
+        is_file($dir.'/sub/deep-kkkkkkkkkk-2.png')];
+    $like = $add(['assets' => [$img('cover', 'ca_e-llllllllll-2.png')]]);
+    $add(['assets' => [$img('cover', 'caXe-llllllllll-2.png')]]);
+    $out['like'] = [$drop($like)['ok'], is_file($dir.'/ca_e-llllllllll-2.png'), is_file($dir.'/caXe-llllllllll-2.png')];
+    $links = getProbeMatType('links');
+    if (!is_dir(NODE_DIR.'/links')) mkdir(NODE_DIR.'/links', 0777, true);
+    file_put_contents(NODE_DIR.'/links/link-jjjjjjjjjj-2.png', $png);
+    $far = getProbeWriter('root')->addNode($links, getProbeIn(['assets' => [getProbeAsset(null, 'file', 'link', 'https://example.com/link-jjjjjjjjjj-2.png')]]), NodeStatus::Draft);
+    $gone = getProbeCall(fn(): null => getProbeWriter('mixed')->deleteNode($far->id, $far->version, getProbeCom()));
+    $out['link'] = [$gone['ok'], is_file(NODE_DIR.'/links/link-jjjjjjjjjj-2.png')];
+    $lost = $add(['assets' => [$img('cover', 'swap-bbbbbbbbbb-2.png')]]);
+    unlink($dir.'/swap-bbbbbbbbbb-2.png');
+    $num = $GLOBALS['pdb']->qnum;
+    $out['absent'] = [$drop($lost)['ok'], $GLOBALS['pdb']->qnum - $num];
+    $out['kept'] = $have();
+    file_put_contents(NODE_DIR.'/files/solo-mmmmmmmmmm-2.png', $png);
+    $was = array_merge(getProbeWalk(NODE_DIR.'/files'), getProbeWalk($dir));
+    $list = ['solo-mmmmmmmmmm-2.png', '../news/plain.png', 'thumb/solo-mmmmmmmmmm-2.png', 'https://x.test/mine-abcdefghij-2.png', 'missing-nnnnnnnnnn-2.png', 7];
+    getProbeWriter('mixed')->deleteNodeFiles(getProbeMatType('files'), $list);
+    $out['direct'] = array_values(array_diff($was, array_merge(getProbeWalk(NODE_DIR.'/files'), getProbeWalk($dir))));
+    $out['errors'] = is_file(LOGS_DIR.'/error_file.log') ? substr_count((string)file_get_contents(LOGS_DIR.'/error_file.log'), 'Node: ') : 0;
     return $out;
 }
 

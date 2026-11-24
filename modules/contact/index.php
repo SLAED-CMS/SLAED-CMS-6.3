@@ -82,6 +82,7 @@ function contact(): void {
         if (!checkSitePost('contact')) $stop[] = _ERROR;
         if (!$sname) $stop[] = _CERROR3;
         if (!$message) $stop[] = _CERROR1;
+        if ($room = checkEditorTextRoom(getVar('post', 'message', 'raw', ''), 'contact.message')) $stop[] = $room;
         checkemail($semail);
         if (checkCaptcha('contact')) $stop[] = _SECCODEINCOR;
         if (!$stop) {

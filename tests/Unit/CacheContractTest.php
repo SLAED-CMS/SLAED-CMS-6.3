@@ -48,6 +48,48 @@ final class CacheContractTest extends TestCase
         $this->assertSame([], $warns, 'The lost race still raises a warning');
     }
 
+    # A rename that fails every time raises no warning, takes its temp file back and is logged once; the target is a directory with a file, which no rename replaces
+    #[Test]
+    public function aFailedReplaceIsOneLogLineAndNoWarning(): void
+    {
+        if (!class_exists('Logger', false)) {
+            class_alias(get_class(new class {
+                public static array $rows = [];
+
+                public static function addFile(string $levl, string $mesg, array $ctx = []): bool
+                {
+                    self::$rows[] = $mesg;
+                    return true;
+                }
+            }), 'Logger');
+        }
+        $dir = sys_get_temp_dir().'/slaed-body-'.bin2hex(random_bytes(4));
+        mkdir($dir.'/held', 0777, true);
+        file_put_contents($dir.'/held/keep.txt', 'x');
+        $warns = [];
+        set_error_handler(function (int $code, string $text) use (&$warns): bool {
+            $warns[] = $text;
+            return true;
+        });
+        try {
+            $lost = \Cache::setBody($dir.'/held', 'body');
+            $made = \Cache::setBody($dir.'/free.html', 'body');
+        } finally {
+            restore_error_handler();
+        }
+        $left = array_values(array_diff(scandir($dir), ['.', '..', 'held', 'free.html']));
+        $body = (string)file_get_contents($dir.'/free.html');
+        unlink($dir.'/held/keep.txt');
+        rmdir($dir.'/held');
+        unlink($dir.'/free.html');
+        rmdir($dir);
+        $this->assertFalse($lost, 'A file was written over a directory');
+        $this->assertSame([], $warns, 'A failed rename of the cache still raises a warning for every attempt');
+        $this->assertSame([], $left, 'The temp file of a failed write was left beside the target');
+        $this->assertSame([true, 'body'], [$made, $body], 'A plain write of the cache failed');
+        if (property_exists('Logger', 'rows')) $this->assertSame(['Cache file cannot be replaced'], \Logger::$rows, 'The failed write is not logged exactly once');
+    }
+
     # The sweep removes what was not rewritten within the window, everything for zero, and never a lock file, however old; a guard name is an entry like any other
     #[Test]
     public function theSweepKeepsLocks(): void

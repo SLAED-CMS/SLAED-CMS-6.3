@@ -108,6 +108,7 @@ define('_NODE_SYNCOK','La source n\'a pas changé.');
 define('_NODE_SYNCSKIP','La source n\'a pas été vérifiée : la publication a été modifiée entre-temps ou se trouve dans la corbeille.');
 define('_NODE_TCREATED','Le type a été créé désactivé. Vérifiez ses réglages et activez-le.');
 define('_NODE_TDELETED','Le type a été supprimé.');
+define('_NODE_TFILES','Le répertoire de fichiers du type %s contient des fichiers, rien n\'a donc été fait. Supprimez-les ou déplacez-les dans la section « Télécharger » et réessayez.');
 define('_NODE_TGUARD','Le type %s n\'a pas été activé : le serveur web ne refuse pas l\'accès direct à son répertoire de fichiers ou le répertoire n\'est pas accessible en écriture.');
 define('_NODE_TSAVED','Le type a été enregistré.');
 define('_NODE_TYPEOFF','Le type a été désactivé.');

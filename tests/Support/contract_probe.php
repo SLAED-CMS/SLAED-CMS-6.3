@@ -837,7 +837,7 @@ function getProbeFeedLegacy(int $uid): string {
     $result = $db->getSqlQuery(implode(' UNION ALL ', $parts), $params);
     while ([$key, $id, $cid, $cmod, $label, $time, $cnt, $tot] = $db->getSqlRow($result)) {
         if ($key == 'comm') {
-            $label = cutstr(str_replace([_QUOTE, _CODE], '', filterText($prs->filterContent($label, true, $conf['name'], 0))), 70);
+            $label = cutstr(str_replace([_QUOTE, _CODE], '', filterSeoText($prs->filterContent($label, true, $conf['name'], 0), true)), 70);
             $cnt = 0;
             $href = getSeoUrl(['name' => $cmod, 'op' => 'view', 'id' => $cid, 'route' => $path(['account' => 'user', 'voting' => 'poll'][$cmod] ?? 'node', (int)$cid)]).'#'.$id;
         } elseif ($key == 'jokes') {
@@ -1295,6 +1295,8 @@ if ($mode === 'statscookie') {
     ];
     $out['url'] = [filterWebUrl('example.com'), filterWebUrl('https://example.com'), filterWebUrl(''), filterWebUrl('http://'),
         filterWebUrl('HTTPS://Feeds.Example.COM/News/RSS.xml?Id=A'), filterWebUrl('Example.COM/Path')];
+    $_POST['web'] = 'Example.COM/a?b=1&c="d"';
+    $out['urlraw'] = [filterWebUrl('Example.COM/a?b=1&c="d"'), getVar('post', 'web', 'url')];
     $_POST['cut'] = [str_repeat('я', 20).'&abcd', str_repeat('я', 22).'&b'];
     $out['cut'] = [getVar('post', 'cut[0]', 'name'), getVar('post', 'cut[1]', 'name'), filterCutText('short', 25)];
     $_POST['ttl'] = ["  Q&A \"x\" <b>\r\n", '[usephp]x[/usephp] &amp;'];
@@ -1352,6 +1354,8 @@ if ($mode === 'statscookie') {
     $out['nest_req'] = getVar('req', 'flat[]', '');
     $out['scalar_key_on_array'] = getVar('post', 'flat', 'raw', 'fallback');
     $out['array_default_scalar_filter'] = getVar('post', 'missing', 'num', []);
+    $out['absent'] = [getVar('post', 'missing', 'num', null), getVar('post', 'missing', 'bool', null), getVar('post', 'missing', 'time', null),
+        getVar('post', 'digits', 'num', null), getVar('post', 'missing', 'num', ''), getVar('post', 'missing', 'num')];
     $out['branch_untouched'] = getVar('post', 'rows[]', 'raw');
     $_GET['id'] = '101';
     $_GET['op'] = 'view';

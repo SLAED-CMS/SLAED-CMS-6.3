@@ -1316,7 +1316,7 @@ function getProfileLastView(int $uid, int $tone = 1): string {
     }
     foreach ($com->getUserList($uid, $limit) as $row) {
         $when = $row['time'];
-        $text = cutstr(str_replace([_QUOTE, _CODE], '', filterText($prs->filterContent($row['body'], true, $conf['name'], 0, 'breaks'))), 70);
+        $text = cutstr(str_replace([_QUOTE, _CODE], '', filterSeoText($prs->filterContent($row['body'], true, $conf['name'], 0, 'breaks'), true)), 70);
         $lists['comm'][] = [
             'datehtml' => $tpl->getHtmlFrag('date-badge', ['iso' => date('c', strtotime($when)), 'title' => format_time($when, _TIMESTRING), 'text' => format_time($when)]),
             'href' => getSeoUrl(['name' => $row['modul'], 'op' => 'view', 'id' => $row['cid'], 'route' => $row['path']]).'#'.$row['id'],

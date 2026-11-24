@@ -272,6 +272,8 @@ function configsave(): void {
     global $afile, $conf;
     $iswarn = !checkAdminPost('sitemap');
     $text = $iswarn ? _TOKENMISS : _SUCCSAVE;
+    $note = $iswarn ? '' : checkNumPost(['auto_t' => [_MAP_AUTO_T, 1, 8760], 'top' => [_MAP_TOP, 1, 1000]]);
+    if ($note !== '') [$iswarn, $text] = [true, $note];
     if (!$iswarn) {
         $mod = array_values(array_filter((array)getVar('post', 'mod[]', 'var', []), fn(string $v): bool => $v !== '0' && !isset($conf['node']['types'][$v])));
         $picks = getVar('post', 'ntype[]', 'var', []);

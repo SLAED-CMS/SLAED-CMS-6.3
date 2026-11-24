@@ -229,7 +229,10 @@ function setErrorOut(string $detail = ''): void {
         if (!headers_sent()) http_response_code(500);
         return;
     }
-    if ($detail !== '' && (int)($conf['security']['error'] ?? 0) > 0) setExit($detail);
+    if ($detail !== '' && (int)($conf['security']['error'] ?? 0) > 0) {
+        http_response_code(500);
+        setExit($detail);
+    }
     setError(500);
 }
 
@@ -355,10 +358,11 @@ function checkDebugView(): bool {
     return $view;
 }
 
-# Format exit and displaying information with an optional page heading; the API answers a bare 403 in JSON, since the text may name what no client may read
+# Stop with a message page, a refusal unless the caller set a status of its own first: 403; the API answers a bare 403 in JSON, since the text may name what no client may read
 function setExit(string $msg, string $typ = '', string $title = ''): never {
     global $conf, $tpl;
     if (defined('API_FILE')) ApiRouter::setApiReply(['status' => 403, 'code' => 'no_scope']);
+    if (!headers_sent() && http_response_code() === 200) http_response_code(403);
     $file = defined('BASE_DIR') ? BASE_DIR.'/core/classes/template.php' : '';
     if (!class_exists('Template') && $file !== '' && is_file($file)) require_once $file;
     if (!class_exists('Template')) die('Template engine unavailable');
@@ -751,7 +755,7 @@ function getLang(string $module = '', bool $admin = false): string {
     return $locale;
 }
 
-# Read one filtered value of $_GET or $_POST, so the keys public/index.php resolves from a path count; 'a[]' returns the array, an array under a plain key the default
+# Read one filtered value of $_GET or $_POST, path keys of public/index.php too; 'a[]' returns the array, an array under a plain key the default; the default null is never filtered
 function getVar(string $var, string $key, string $type = '', mixed $default = ''): mixed {
     $arridx = null;
     $allarr = false;
@@ -772,7 +776,7 @@ function getVar(string $var, string $key, string $type = '', mixed $default = ''
         'name' => fn($v) => is_string($v) ? filterCutText(filterText(trim($v)), 25) : $v,
         'title' => fn($v) => is_string($v) ? filterSourceText($v, isAdmin(true)) : $v,
         'text' => fn($v) => is_string($v) ? filterHtml(trim($v)) : $v,
-        'url' => fn($v) => is_string($v) ? filterWebUrl(trim($v)) : $v,
+        'url' => fn($v) => is_string($v) ? filterText(filterWebUrl(trim($v))) : $v,
         'var' => fn($v) => is_string($v) ? filterVar($v) : $v,
         'bool' => fn($v) => filter_var($v, FILTER_VALIDATE_BOOLEAN),
         'time' => function($v) {
@@ -828,6 +832,7 @@ function getVar(string $var, string $key, string $type = '', mixed $default = ''
         default => null,
     };
     $value = ($value !== null && $value !== '') ? $value : $default;
+    if ($value === null) return null;
     if (is_array($value)) return $default;
     $lt = strtolower($type);
     if ($lt && isset($filters[$lt])) {
@@ -853,12 +858,12 @@ function filterVar(string|array $var): string|array {
     return preg_match('#[^a-zA-Z0-9_\-]#', $var) ? '' : $var;
 }
 
-# Normalize a submitted web address to http(s) with scheme and host lowercased, any other scheme to empty, a colon before digits being a port
+# Normalize a typed web address to http(s) with scheme and host lowercased, any other scheme to empty, a colon before digits being a port; nothing is escaped here
 function filterWebUrl(string $url): string {
     if (preg_match('#^(?!https?:)[a-z][a-z0-9+.-]*:(?!\d)#i', $url)) return '';
     $url = preg_match('#^https?://#i', $url) ? $url : 'http://'.$url;
     $url = preg_replace_callback('#^https?://[^/?\#]*#i', fn(array $v): string => strtolower($v[0]), $url) ?? '';
-    return ($url === 'http://') ? '' : filterText($url);
+    return ($url === 'http://') ? '' : $url;
 }
 
 # Strip non-digits and return as integer

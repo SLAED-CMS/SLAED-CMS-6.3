@@ -752,8 +752,13 @@ function save(): void {
     if ($ctab < 0 || $ctab > 4) $ctab = 0;
     $warn = !checkAdminPost('config');
     $text = $warn ? _TOKENMISS : _SUCCSAVE;
+    $note = $warn ? '' : checkNumPost(['user_c_t' => [_USER_COOKIE_T, 1, 3650], 'sess_t' => [_SESS_T, 1, 1440], 'admcol' => [_ADMCOL, 1, 24], 'dletter' => [_DLETTER, 1, 10000],
+        'pager_rows' => [_C_33, 1, 100], 'pager_span' => [_C_35, 1, 20], 'pager_arows' => [_C_34, 5, LIST_MAX], 'pager_aspan' => [_C_36, 1, 20],
+        'live_site' => [_LIVE_SITE, 0, 300], 'live_panel' => [_LIVE_PANEL, 10, 300], 'live_note' => [_LIVE_NOTE, 30, 600], 'geoipcache' => [_GEOIP_CACHE, 0, 31536000]]);
+    if ($note === '' && !$warn && getVar('post', 'live_site', 'num', 0) > 0) $note = checkNumPost(['live_site' => [_LIVE_SITE, 5, 300]]);
+    if ($note !== '') [$warn, $text] = [true, $note];
     if (!$warn) {
-        $protect = ['\n' => '', '\t' => '', '\r' => '', ' ' => ''];
+        $protect =['\n' => '', '\t' => '', '\r' => '', ' ' => ''];
         $kprotect = [', ' => ',', ' ,' => ',', ' , ' => ',', ',,' => ',', '\n' => ',', '\t' => ',', '\r' => ','];
 
         $homeurl = getVar('post', 'homeurl', 'url');
@@ -836,10 +841,10 @@ function save(): void {
             'variables' => $xvariables,
             'admcol' => getVar('post', 'admcol', 'num', 6),
             'pager' => [
-                'rows' => (string)max(1, min(100, getVar('post', 'pager_rows', 'num', 15))),
-                'span' => (string)max(1, min(20, getVar('post', 'pager_span', 'num', 8))),
-                'arows' => (string)max(5, min(LIST_MAX, getVar('post', 'pager_arows', 'num', 50))),
-                'aspan' => (string)max(1, min(20, getVar('post', 'pager_aspan', 'num', 10))),
+                'rows' => (string)getVar('post', 'pager_rows', 'num', 15),
+                'span' => (string)getVar('post', 'pager_span', 'num', 8),
+                'arows' => (string)getVar('post', 'pager_arows', 'num', 50),
+                'aspan' => (string)getVar('post', 'pager_aspan', 'num', 10),
             ],
             'session' => getVar('post', 'session', 'num'),
             'live' => array_map(static fn(string $kind): string => (string)getLiveEvery($kind, intval(getVar('post', 'live_'.$kind, 'num'))),

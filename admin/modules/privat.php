@@ -232,6 +232,8 @@ function save(): void {
     global $afile;
     $warn = !checkAdminPost('privat');
     $text = $warn ? _TOKENMISS : _SUCCSAVE;
+    $note = $warn ? '' : checkNumPost(['letter' => [_COMLETTER, 0, 1000], 'send' => [_CSEND, 0, 86400], 'messin' => [_PRINM, 0, 100000], 'messsav' => [_PRSAVEM, 0, 100000]], true);
+    if ($note !== '') [$warn, $text] = [true, $note];
     if (!$warn) {
         $cont = [
             ...getPagerPost(),

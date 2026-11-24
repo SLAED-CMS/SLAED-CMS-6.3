@@ -15,7 +15,7 @@
     <button type="button" class="sl-but-mini sl-fm-main" data-sl-fm-act="upload" title="{{ load_text }}" aria-label="{{ load_text }}"><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i></button>
     {% endif %}
     <span class="sl-fm-crumbs" id="slfmcrumbs">{% for crumb in crumbs %}{% if crumb.url %}<a href="{{ crumb.url }}" hx-get="{{ crumb.url }}" hx-target="#slfmbody" hx-swap="innerHTML" hx-push-url="false">{{ crumb.name }}</a><span>/</span>{% else %}<b>{{ crumb.name }}</b>{% endif %}{% endfor %}</span>
-    <input type="text" name="find" value="{{ find_text }}" placeholder="{{ filter_text }}" aria-label="{{ filter_text }}" hx-get="{{ find_url }}" hx-include="#slfmbody [name='dir'], #slfmbody [name='unused']" hx-target="#slfmbody" hx-swap="innerHTML" hx-push-url="false" hx-trigger="input changed delay:400ms, search">
+    <input type="text" name="find" value="{{ find_text }}" placeholder="{{ filter_text }}" aria-label="{{ filter_text }}" hx-get="{{ find_url }}" hx-include="#slfmbody [name='dir'], #slfmbody [name='unused'], #slfmbody [name='sort'], #slfmbody [name='desc']" hx-target="#slfmbody" hx-swap="innerHTML" hx-push-url="false" hx-trigger="input changed delay:400ms, search">
     <button type="button" class="sl-but-mini sl-is-muted" data-sl-fm-view="list" aria-pressed="true" title="{{ list_text }}" aria-label="{{ list_text }}"><i class="bi bi-list-ul" aria-hidden="true"></i></button>
     <button type="button" class="sl-but-mini sl-is-muted" data-sl-fm-view="grid" aria-pressed="false" title="{{ tiles_text }}" aria-label="{{ tiles_text }}"><i class="bi bi-grid-3x3-gap" aria-hidden="true"></i></button>
     <button type="button" class="sl-but-mini sl-is-muted" data-sl-toggle-control="slfmside" aria-expanded="false" title="{{ props_text }}" aria-label="{{ props_text }}"><i class="bi bi-layout-sidebar-inset-reverse" aria-hidden="true"></i></button>
@@ -46,6 +46,9 @@
       {% if is_unused %}
       <input type="hidden" name="unused" value="1">
       {% endif %}
+      {% for item in keep %}
+      {% include 'fragments/hidden.html' with item %}
+      {% endfor %}
       <input type="hidden" name="token" value="{{ token }}">
       <b data-sl-fm-title></b>
       <input type="text" name="arg" value="" aria-label="{{ apply_text }}" autocomplete="off" spellcheck="false" required>

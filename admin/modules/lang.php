@@ -292,6 +292,8 @@ function configsave(): void {
     global $afile, $conf;
     $warn = !checkAdminPost('lang');
     $text = $warn ? _TOKENMISS : _SUCCSAVE;
+    $note = $warn ? '' : checkNumPost(['count' => [_LANGCOUNT, 0, 1000], 'per_page' => [_LANG_PERPAGE, 1, 1000]]);
+    if ($note !== '') [$warn, $text] = [true, $note];
     if (!$warn) {
         $cont = [
             'key' => getVar('post', 'key', 'text', ''),

@@ -748,7 +748,7 @@
         return true;
     }
 
-    // The expanded catalogue is drawn whole and scrolled, as the administrative one is: a directory is one answer, and pages over it buy nothing
+    // The expanded catalogue is drawn whole and scrolled: its list is one answer the upload rule already cut, while the catalogue of the panel opens by pages on the server
     function getPageRows(id) {
         var room = getRoom(id);
         return room.full ? room.view : room.view.slice(0, parseInt(getOpt(id).last || 6, 10));

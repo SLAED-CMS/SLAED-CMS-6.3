@@ -477,6 +477,7 @@ define('_MODE_AUTO','System');
 define('_MODE_LIGHT','Light');
 define('_MODE_DARK','Dark');
 define('_MODUL','Module');
+define('_MODULECLOSED','This section of the site is not available to you.');
 define('_MODULESADMINS','We are Sorry but this section of our site is for Administrators Only.');
 define('_MODULEUSERS','We are Sorry, but this section of our site is for Registered Users Only. You can register for free by clicking <a href="%s">here</a>, then you can access this section without restrictions. Thanks.');
 define('_MONITOR','Monitoring');

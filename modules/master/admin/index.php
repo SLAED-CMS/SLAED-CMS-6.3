@@ -337,9 +337,11 @@ function setMasterJobs(): bool {
 function save(): void {
     global $afile;
     $warn = !checkAdminPost('master');
+    $note = $warn ? '' : checkNumPost(['silent' => [_MASTER_KEEPSITE, 1, 3650], 'keep' => [_MASTER_KEEPSTAT, 1, 3650], 'limit' => [_MASTER_LIMIT, 1, 100]]);
+    if ($note !== '') setRedirect($afile.'.php?name=master&tab=5', false, 302, $note, true);
     if (!$warn) {
-        $data = ['silent' => max(1, min(3650, getVar('post', 'silent', 'num', 180))), 'keep' => max(1, min(3650, getVar('post', 'keep', 'num', 730))),
-            'limit' => max(1, min(100, getVar('post', 'limit', 'num', 5)))];
+        $data = ['silent' => getVar('post', 'silent', 'num', 180), 'keep' => getVar('post', 'keep', 'num', 730),
+            'limit' => getVar('post', 'limit', 'num', 5)];
         $warn = !setConfigFile('master.php', $data) || !setMasterJobs();
         if ($warn) {
             setRedirect($afile.'.php?name=master&tab=5', false, 302, getConfigJournal() ? _CONFIG_PENDING : _ERROR_UP, true);

@@ -237,6 +237,8 @@ function bansave(): void {
             }
             $done = $new !== $cont['blocker_ip'];
             $cont['blocker_ip'] = $new;
+        } elseif ($kind === 'ip' && $cidr && getIpMatch(getIp(), $cidr)) {
+            $text = sprintf(_SEC_BANSELF, getIp());
         } elseif ($kind === 'ip' && $cidr) {
             $time = time() + (($time > 0) ? $time : 30) * 86400;
             $cont['blocker_ip'] = getBanList($cidr.'|'.$hash.'|'.$time.'|'.$info);
@@ -749,6 +751,8 @@ function configsave(): void {
     global $conf, $afile;
     $warn = !checkAdminPost('security');
     $text = $warn ? _TOKENMISS : _SUCCSAVE;
+    $note = $warn ? '' : checkNumPost(['idle' => [_SEC_IDLE, 1, 1440], 'cap_ttl' => [_CAPTCHA_TTL, 60, 86400]]);
+    if ($note !== '') [$warn, $text] = [true, $note];
     $tafile = ($conf['security']['afile']) ? $conf['security']['afile'] : 'admin';
     $nfile = $warn ? $tafile : getVar('post', 'afile', 'text');
     $move = $nfile !== $tafile;

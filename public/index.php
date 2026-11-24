@@ -189,7 +189,7 @@ if (empty($go)) {
                 getLang($name);
                 require_once $path;
             } elseif ($view == 1 && !is_moder($name)) {
-                if (!is_user()) $info = sprintf(_MODULEUSERS, getLoginUrl()).' ';
+                $info = is_user() ? '' : sprintf(_MODULEUSERS, getLoginUrl()).' ';
                 $group = $mconf['group'] ?? 0;
                 $gname = '';
                 if ($group) {
@@ -197,7 +197,7 @@ if (empty($go)) {
                     $gname = $grp['name'] ?? '';
                 }
                 if ($gname) $info .= _ADDITIONALYGRP.': '.htmlspecialchars($gname, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-                $deny($info);
+                $deny($info ?: _MODULECLOSED);
             } elseif ($view == 2 && is_moder($name) && file_exists($path)) {
                 getLang($name);
                 require_once $path;

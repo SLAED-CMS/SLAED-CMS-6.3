@@ -671,6 +671,7 @@ function setBlockRow(int $bid, ?array $set, int $place = 0): int|string {
     if (!$sys && $new['url'] !== '') $new['bfile'] = '';
     $kind = $sys ? 'sys' : (($new['bfile'] !== '') ? 'file' : (($new['url'] !== '') ? 'rss' : 'html'));
     if ($kind === 'file' && $new['title'] === '') $new['title'] = mb_substr(str_replace('_', ' ', substr($new['bfile'], 0, -4)), 0, $spec['title'], 'utf-8');
+    if ($new['title'] === '') return _CERROR;
     if (in_array($kind, ['html', 'sys'], true) && isset($set['content'])) {
         $new['content'] = filterSourceText((string)$set['content'], isAdmin(true));
         if (($room = checkEditorTextRoom($new['content'], 'blocks.content')) !== '') return $room;
@@ -1001,8 +1002,9 @@ function getAdminFileManager(string $mode = ''): FileManager {
     $mode = ($mode === '') ? getAdminFileMode() : $mode;
     if (!isset($mans[$mode])) {
         require_once BASE_DIR.'/core/classes/filemanager.php';
+        $take = static fn(string $dir, string $ext): bool => getUploadService()->checkTypePolicy($ext, getAdminUploadRule($dir)) === '';
         $mans[$mode] = match ($mode) {
-            'uploads' => new FileManager('uploads', UPLOADS_DIR),
+            'uploads' => new FileManager('uploads', UPLOADS_DIR, ['type' => $take]),
             'theme' => new FileManager('theme', PUBLIC_DIR.'/templates/'.getAdminFileTheme()),
             default => new FileManager('system', BASE_DIR),
         };
@@ -1095,8 +1097,8 @@ function getAdminFileIcon(string $kind): array {
     };
 }
 
-# Render the system tree along the open path alone, the root level and the children of each ancestor, never a walk of the whole site
-function getAdminFileNodes(string $dir): string {
+# Render the tree along the open path alone, the root level and the children of each ancestor; the list of the open directory comes from the shell, read once
+function getAdminFileNodes(string $dir, ?array $list = null): string {
     global $tpl;
     $man = getAdminFileManager();
     $open = ($dir === '') ? [] : explode('/', $dir);
@@ -1106,7 +1108,7 @@ function getAdminFileNodes(string $dir): string {
     $step = 0;
     while (true) {
         $kids = [];
-        foreach ($man->getFileList($cur) as $row) {
+        foreach (($cur === $dir && $list !== null) ? $list : $man->getFileList($cur, true) as $row) {
             if ($row['kind'] !== 'dir') continue;
             $kids[] = [
                 'name' => $row['name'],
@@ -1301,7 +1303,7 @@ function getAdminFileLinks(): array {
     return $out;
 }
 
-# Render the file browser of one directory, whole and unpaged; the fan is built again for the tile, as a form id shared with the row would submit the row form
+# Render one page of a directory, filter and sort read over all of it; the fan is built again for the tile, as a form id shared with the row would submit the row form
 function getAdminFileShell(bool $full = false, array $edit = []): string {
     global $afile, $tpl;
     $ctx = getAdminFileMode();
@@ -1313,9 +1315,10 @@ function getAdminFileShell(bool $full = false, array $edit = []): string {
     if ($sent === '') $sent = (string)($edit['dir'] ?? '');
     $dir = ($pick === '') ? $sent :(str_contains($pick, '/') ? substr($pick, 0, (int)strrpos($pick, '/')) : '');
     $find = ($pick === '') ? mb_substr(getAdminFilePath('find'), 0, 60) : '';
-    $one = $man->getFileData($dir);
+    $one = $man->getFileData($dir, true);
     if (($one['kind'] ?? '') !== 'dir') $dir = '';
-    $all = $man->getFileList($dir);
+    $all = $man->getFileList($dir, true);
+    $list = $all;
     $used = ($ctx === 'uploads') ? getAdminFileRefs($dir) : null;
     $lone = $used !== null && getVar('get', 'unused', 'num', 0) === 1;
     $idle = [];
@@ -1339,11 +1342,41 @@ function getAdminFileShell(bool $full = false, array $edit = []): string {
         $have = (new Upload(UPLOADS_DIR))->getUsedBytes($room);
         $quota = getTplMeter(_FSIZEALL, $have, $max, sprintf(_NUMOF, filterSize($have), filterSize($max)));
     }
-    $show = $all;
+    $keys = ['name' => 'name', 'kind' => 'extension', 'size' => 'size', 'date' => 'mtime'];
+    $sort = getVar('get', 'sort', 'var', '');
+    $sort = isset($keys[$sort]) ? $sort : 'name';
+    $desc = getVar('get', 'desc', 'num', 0) === 1;
+    $key = $keys[$sort];
+    $turn = $desc ? -1 : 1;
+    $rank = static fn(array $one, array $two): int => ($one['kind'] !== 'dir') <=> ($two['kind'] !== 'dir') ?: $turn * ($one[$key] <=> $two[$key]) ?: $one['name'] <=> $two['name'];
+    if ($sort !== 'name' || $desc) usort($all, $rank);
+    $count = count($all);
+    $limit = getListLimit($count);
+    $pages = max(1, (int)ceil($count / $limit));
+    $page = max(1, min(getVar('get', 'num', 'num', 1), $pages));
+    $show = array_slice($all, ($page - 1) * $limit, $limit);
+    $state = ['dir' => $dir, 'find' => $find, 'unused' => $lone ? 1 : '', 'sort' => ($sort === 'name') ? '' : $sort, 'desc' => $desc ? 1 : ''];
+    $cols = [];
+    foreach (['name' => _NAME, 'kind' => _TYPE, 'size' => _SIZE, 'date' => _DATE] as $name => $text) {
+        $down = ($name === $sort) ? !$desc : in_array($name, ['size', 'date'], true);
+        $cols[] = [
+            'name' => $text,
+            'is_date' => $name === 'date',
+            'state' => ($name === $sort) ? ($desc ? 'descending' : 'ascending') : 'none',
+            'url' => getAdminFileLink('getAdminFileList', ['sort' => $name, 'desc' => $down ? 1 : ''] + $state),
+        ];
+    }
+    $keep = [];
+    foreach (['find' => $find, 'sort' => $state['sort'], 'desc' => $state['desc'], 'num' => ($page > 1) ? $page : ''] as $name => $val) {
+        if ((string)$val !== '') $keep[] = ['nameattr' => $name, 'valueattr' => $val];
+    }
+    $link = static fn(int $num): array => ['query' => getAdminFileLink('getAdminFileList', $state + ['num' => $num]), 'target_id' => 'slfmbody'];
     $mark = !empty($able['delete']) || !empty($able['compress']) || !empty($able['move']);
     $rows = '';
     $tiles = '';
     foreach ($show as $row) {
+        $row = $man->getFileData($row['path']);
+        if ($row === []) continue;
         [$icon, $tone] = getAdminFileIcon($row['kind']);
         $isdir = $row['kind'] === 'dir';
         $data = [
@@ -1422,9 +1455,10 @@ function getAdminFileShell(bool $full = false, array $edit = []): string {
         'clear_text' => _UNMARK,
         'ask_text' => _UPLOADS_MANYDEL,
         'pack_name' => 'archive.zip',
-        'self_url' => getAdminFileLink('getAdminFileList', ['dir' => $dir, 'find' => $find, 'unused' => $lone ? 1 : '']),
+        'self_url' => getAdminFileLink('getAdminFileList', $state + ['num' => ($page > 1) ? $page : '']),
+        'keep' => $keep,
         'is_unused' => $lone,
-        'unused_url' => ($used === null) ? '' : getAdminFileLink('getAdminFileList', ['dir' => $dir, 'find' => $find, 'unused' => $lone ? '' : 1]),
+        'unused_url' => ($used === null) ? '' : getAdminFileLink('getAdminFileList', ['unused' => $lone ? '' : 1] + $state),
         'unused_text' => _UPLOADS_UNUSED.': '.count($idle),
         'unused_hint' => _UPLOADS_UNUSEDTXT,
         'up_url' => getAdminFileLink('getAdminFileList', ['dir' => str_contains($dir, '/') ? substr($dir, 0, (int)strrpos($dir, '/')) : '']),
@@ -1450,9 +1484,9 @@ function getAdminFileShell(bool $full = false, array $edit = []): string {
         'links_label' => _UPLOADS_QUICK,
         'caps_label' => _AVAILABLE,
         'caps_html' => getAdminFileGrants(),
-        'info_text' => _OVERALL.': '.count($all).' · '.filterSize($sum),
+        'info_text' => _OVERALL.': '.$count.' · '.filterSize($sum),
         'quota_html' => $quota,
-        'tree_html' => getAdminFileNodes($dir),
+        'tree_html' => getAdminFileNodes($dir, $list),
         'props_html' => getAdminFileProps($pick),
         'edit_html' => ($pick === '') ? '' : getAdminFileEditor($edit),
         'list_html' => $tpl->getHtmlPart('file-browser-list', [
@@ -1463,11 +1497,9 @@ function getAdminFileShell(bool $full = false, array $edit = []): string {
             'retry_text' => _RETRY,
             'can_mark' => $mark,
             'mark_all_text' => _UPLOADS_MARKALL,
-            'name_text' => _NAME,
-            'kind_text' => _TYPE,
-            'size_text' => _SIZE,
-            'date_text' => _DATE,
+            'cols' => $cols,
             'acts_text' => _FUNCTIONS,
+            'pager_html' => getTplPagerView($page, $pages, getPageSpan(), $link, ['count' => $count, 'limit' => $limit, 'param' => 'num', 'is_list' => true]),
             'rows_html' => $rows,
             'tiles_html' => $tiles,
         ]),
@@ -1639,9 +1671,23 @@ function getTplPagerFields(array $own): array {
     return $rows;
 }
 
-# The own pager of a module from its posted form, rows and span; an empty or zero field stores an empty value, which takes the general number
+# The own pager of a module from its posted form, rows and span, their bounds held by checkNumPost(); an empty or zero field stores an empty value, the general number
 function getPagerPost(): array {
-    $rows = max(0, min(100, getVar('post', 'rows', 'num', 0)));
-    $span = max(0, min(20, getVar('post', 'span', 'num', 0)));
+    $rows = getVar('post', 'rows', 'num', 0);
+    $span = getVar('post', 'span', 'num', 0);
     return ['rows' => $rows ? (string)$rows : '', 'span' => $span ? (string)$span : ''];
+}
+
+# Refuse a settings form by its number fields, as the num filter stores the digits left of a text or a minus; a float bound takes a fraction, an empty field its default
+function checkNumPost(array $rule, bool $pager = false): string {
+    if ($pager) $rule += ['rows' => [_C_33, 0, 100], 'span' => [_C_35, 0, 20]];
+    foreach ($rule as $key => [$label, $low, $top]) {
+        $mask = is_float($low) ? '/^[0-9]{1,10}(?:[.,][0-9]{1,2})?$/D' : '/^[0-9]{1,10}$/D';
+        foreach ((array)getVar('post', $key, 'raw', '') as $val) {
+            $val = is_string($val) ? trim($val) : '-';
+            $num = (float)str_replace(',', '.', $val);
+            if ($val !== '' && (!preg_match($mask, $val) || $num < $low || $num > $top)) return sprintf(_ADM_BADNUM, $label, $low, $top);
+        }
+    }
+    return '';
 }

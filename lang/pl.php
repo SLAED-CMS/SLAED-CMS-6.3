@@ -477,6 +477,7 @@ define('_MODE_AUTO','System');
 define('_MODE_LIGHT','Jasny');
 define('_MODE_DARK','Ciemny');
 define('_MODUL','Moduł');
+define('_MODULECLOSED','Ta część serwisu nie jest dla Ciebie dostępna.');
 define('_MODULESADMINS','Przepraszamy, ale ta część naszej strony jest tylko dla Administratorów.');
 define('_MODULEUSERS','Przepraszamy, ale ta część naszej strony jest tylko dla zarejestrowanych użytkowników. Możesz zarejestrować się bezpłatnie <a href="%s">tutaj</a>, po czym można uzyskać dostęp do tej sekcji.');
 define('_MONITOR','Monitoring');

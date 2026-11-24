@@ -401,8 +401,7 @@ function forum(): void {
                         'perm_mod'    => $infom,
                     ]);
                 } else {
-                    $meta = $tpl->getHtmlFrag('meta-refresh', ['url' => getSeoUrl(['name' => $conf['name']]), 'secs' => 5]);
-                    $cont = $tpl->getHtmlFrag('alert', ['is_warn' => true, 'text' => _NOVIEW, 'meta' => $meta]);
+                    setError(403);
                 }
             } else {
                 $cont = $tpl->getHtmlFrag('forum-category-table', []);
@@ -429,7 +428,7 @@ function view(): void {
     $last = (filter_input(INPUT_GET, 'last', FILTER_DEFAULT) !== null) ? 1 : 0;
     $ordern = (is_moder($conf['name'])) ? 'WHERE (id = :id1 OR pid = :id2)' : "WHERE (id = :id1 OR pid = :id2) AND time <= NOW() AND status != '0'";
     $opars = ['id1' => $topic, 'id2' => $topic];
-    [$numfor] = $db->getSqlRow($db->getSqlQuery('SELECT COUNT(id) FROM '.PREFIX_DB.'_forum '.$ordern, $opars));
+    [$numfor, $tstatus] = $db->getSqlRow($db->getSqlQuery('SELECT COUNT(id), MAX(CASE WHEN pid = 0 THEN status END) FROM '.PREFIX_DB.'_forum '.$ordern, $opars));
     if ($topic && $numfor > 0) {
         $fornum = getPageRows($conf['forum']);
         $numpages = max(1, (int)ceil($numfor / $fornum));
@@ -540,11 +539,6 @@ function view(): void {
             );
         }
         if (!$rows) setError(404);
-        if ($num == 1) {
-            $tstatus = $rows[0][17];
-        } else {
-            [$tstatus] = $db->getSqlRow($db->getSqlQuery('SELECT status FROM '.PREFIX_DB.'_forum WHERE id = :id', ['id' => $topic]));
-        }
         $isread = is_acess((string)($rows[0][19] ?? ''));
         $istopic = is_acess((string)($rows[0][20] ?? ''));
         $isreply = is_acess((string)($rows[0][21] ?? ''));
@@ -887,11 +881,12 @@ function add(): void {
     $catid = ($id || $pid) ? $place['cid'] : getVar('req', 'cat', 'num');
     $pid = ($pid && !$id) ? $place['topic'] : $pid;
     $crow = $catid ? $db->getSqlRow($db->getSqlQuery(
-        'SELECT title, ppost, preply, pedit, pmod FROM '.PREFIX_DB.'_categories WHERE id = :catid AND modul = :mod',
+        'SELECT title, pview, ppost, preply, pedit, pmod FROM '.PREFIX_DB.'_categories WHERE id = :catid AND modul = :mod',
         ['catid' => $catid, 'mod' => $conf['name']]
     )) : null;
     if (!$crow) setError(404);
-    [$ctitle, $authp, $authy, $authe, $authm] = $crow;
+    [$ctitle, $authv, $authp, $authy, $authe, $authm] = $crow;
+    if (!is_acess($authv)) setError(403);
     $istopic = is_acess($authp);
     $isreply = is_acess($authy);
     $isedit = is_acess($authe);
@@ -1126,7 +1121,7 @@ function send(): void {
                 $ftop = !$fpid;
                 $fpid = ($fpid) ? $fpid : $id;
                 if (checkForumRight($ismod, $isedit, (int)$uid, $fstatus)) {
-                    $ftime = ($ismod) ? $time : $ftime;
+                    $ftime = ($ismod && substr($time, 0, 16) !== substr($ftime, 0, 16)) ? $time : $ftime;
                     if ($ismod) {
                         $db->getSqlQuery(
                             'UPDATE '.PREFIX_DB.'_forum'

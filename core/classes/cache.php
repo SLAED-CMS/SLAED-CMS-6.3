@@ -50,7 +50,7 @@ class Cache {
         return false;
     }
 
-    # Write a cache file atomically through a temp file and rename; a short write never reaches the target, and the rename retries as a Windows reader holds it open
+    # Write a cache file atomically through a temp file and rename; the rename retries in silence as a Windows reader holds the target open, and only the last failure is logged
     public static function setBody(string $file, string $body): bool {
         $dir = dirname($file);
         if (!self::setDirPath($dir)) return false;
@@ -60,11 +60,12 @@ class Cache {
             if (is_file($tmp)) unlink($tmp);
             return false;
         }
-        for ($i = 0; $i < 5; $i++) {
-            if (rename($tmp, $file)) return true;
-            usleep(20000);
-        }
+        set_error_handler(static fn(): bool => true);
+        for ($i = 0, $done = false; $i < 5 && !($done = rename($tmp, $file)); $i++) usleep(20000);
+        restore_error_handler();
+        if ($done) return true;
         if (is_file($tmp)) unlink($tmp);
+        Logger::addFile('error', 'Cache file cannot be replaced', ['path' => $file]);
         return false;
     }
 

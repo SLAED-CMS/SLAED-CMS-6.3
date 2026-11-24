@@ -82,7 +82,7 @@ function getNodeAssetList(NodeType $type, array $list): array {
     return $out;
 }
 
-# Read the resource rows of a posted form; a file is stored only where the writer would take it, so a file the writer refuses never reaches the quota
+# Read the resource rows of a posted form and name the files this request stored; a file is stored only where the writer would take it, so a refused one never reaches the quota
 function getNodeAssetPost(NodeType $type, array $was, bool $upload): array {
     $rule = getUploadPlaceRule($type->name.'.attach');
     $may = checkEditorUploadAccess($type->name, $rule);
@@ -94,6 +94,7 @@ function getNodeAssetPost(NodeType $type, array $was, bool $upload): array {
     $show = [];
     $errs = [];
     $used = [];
+    $fresh = [];
     $sent = 0;
     foreach (is_array($rows) ? $rows : [] as $idx => $row) {
         if (!is_int($idx) || !is_array($row)) continue;
@@ -113,7 +114,7 @@ function getNodeAssetPost(NodeType $type, array $was, bool $upload): array {
             } else {
                 $res = getUploadService()->addUploadedFile($file, $rule, (string)$rule['store'], (string)$rule['mod'], getEditorFileOwner($type->name));
                 $sent += $res['ok'] ? 1 : 0;
-                if ($res['ok']) $src = (string)$res['file'];
+                if ($res['ok']) $fresh[] = $src = (string)$res['file'];
                 else $errs[] = getUploadFailText((string)$res['error'], $rule);
             }
         }
@@ -129,7 +130,20 @@ function getNodeAssetPost(NodeType $type, array $was, bool $upload): array {
         $one['sort'] = count($list);
         $list[] = $one;
     }
-    return [$list, $show, $errs];
+    return [$list, $show, $errs, $fresh];
+}
+
+# Take back the files a refused save stored in this request; each leaves the disk unless a row names it, and its form row shows the source stored before it
+function deleteNodeUploads(NodeType $type, array $vals, array $fresh, ?Node $old = null): array {
+    if (!$fresh) return $vals;
+    getNodeWriter($type)->deleteNodeFiles($type, $fresh);
+    $room = UPLOADS_DIR.'/'.getUploadFolder($type->name, true);
+    $keep = [];
+    foreach ($old?->assets ?? [] as $one) $keep[$one->id] = $one->src;
+    foreach ($vals['assets'] as $i => $one) {
+        if (in_array($one['src'], $fresh, true) && !is_file($room.'/'.$one['src'])) $vals['assets'][$i]['src'] = $keep[$one['id']] ?? '';
+    }
+    return $vals;
 }
 
 # The resources of a stored material as form rows
@@ -169,7 +183,7 @@ function getNodeFormPost(NodeType $type, bool $moder, ?Node $old, bool $upload =
     }
     $up = getVar('post', 'relparent', 'num', 0);
     if ($feat['tree'] && $up > 0) $rels[] = ['rid' => $up, 'type' => 'parent', 'sort' => 0];
-    [$assets, $show, $errs] = getNodeAssetPost($type, $old?->assets ?? [], $upload);
+    [$assets, $show, $errs, $fresh] = getNodeAssetPost($type, $old?->assets ?? [], $upload);
     $pub = $moder ? getNodeFormDate(getVar('post', 'pubdate', 'raw', '')) : null;
     $end = ($moder && $feat['schedule']) ? getNodeFormDate(getVar('post', 'expires', 'raw', '')) : null;
     if ($pub === false || $end === false || $from === false || $till === false) $errs[] = _NODE_BADDATE;
@@ -198,7 +212,7 @@ function getNodeFormPost(NodeType $type, bool $moder, ?Node $old, bool $upload =
     ];
     $input = new NodeInput($vals['cid'], $vals['cids'], $vals['aname'], $vals['title'], $vals['intro'], $vals['body'], $vals['fields'], $vals['poll'], $vals['home'],
         $vals['comon'], $vals['pinned'], $vals['pubdate'], $vals['expires'], $rels, $assets, $ext, $vals['path']);
-    return [$input, $vals, $errs];
+    return [$input, $vals, $errs, $fresh];
 }
 
 # The values a form shows for a stored material, or the empty values of a new one; the source of an external material comes from its extension
@@ -954,7 +968,7 @@ function setNodeForm(): void {
         if (!in_array($act, ['preview', 'submit'], true)) setNodeDeny(400);
         if (!checkSitePost('node')) setNodeDeny(403);
         $human = !checkCaptcha('comment');
-        [$input, $vals, $bad] = getNodeFormPost($type, checkNodeModer($type), null, $human);
+        [$input, $vals, $bad, $fresh] = getNodeFormPost($type, checkNodeModer($type), null, $human);
         $state = getNodeFlowState($type);
         if (!$human) $bad = [_SECCODEINCOR];
         if ($bad) {
@@ -983,6 +997,7 @@ function setNodeForm(): void {
                 http_response_code(getNodeStatus($err));
             }
         }
+        if ($note !== '') $vals = deleteNodeUploads($type, $vals, $fresh);
     }
     setHead(['title' => _ADD, 'ctitle' => getModuleName($type->name)]);
     $rows = '';

@@ -137,7 +137,7 @@ final class NodeConfigTest extends TestCase
     {
         $run = $this->getRuns()['names'];
         foreach ($run['bad'] as $name => $call) {
-            $path = ['media' => 'categories', 'pages' => 'directory'][$name] ?? 'name';
+            $path = ['media' => 'categories', 'pages' => 'files'][$name] ?? 'name';
             $this->assertInvalid($call, $path, (string)$name);
         }
         $this->assertCount(18, $run['bad']);
@@ -148,7 +148,7 @@ final class NodeConfigTest extends TestCase
             $this->assertSame(['ok' => true, 'value' => null], $run['gone'][$name]);
             $trace = $run['trace'][$name];
             foreach (['row', 'node', 'fields', 'uploads', 'rating'] as $key) $this->assertNull($trace[$key], $name.': '.$key.' is left after the delete');
-            $this->assertTrue($trace['dir'] && $trace['bare'], $name.': the directory below the root of the types was not kept, or it carries a guard');
+            $this->assertFalse($trace['dir'], $name.': the empty directory below the root of the types did not leave with its type');
         }
         foreach (['x', 'a'.str_repeat('b', 19)] as $name) $this->assertFalse($run['trace'][$name]['top'], $name.': a type made a folder in the upload root');
     }
@@ -292,7 +292,7 @@ final class NodeConfigTest extends TestCase
         $this->assertTrue($run['unchanged'], 'A refused import left a trace');
     }
 
-    # Leftover materials, categories or user files keep the type; a clean type leaves every area and the rights, its directory stays, its name never comes back
+    # Leftover materials, categories or user files keep the type, each by its own reason; a clean type leaves every area, the rights and its empty folders, its name stays taken
     #[Test]
     public function aTypeIsDeletedOnlyWhenNothingOfItIsLeft(): void
     {
@@ -300,12 +300,12 @@ final class NodeConfigTest extends TestCase
         $this->assertRefused($run['stale'], 4, 'The expected type version is stale', 'stale');
         $this->assertInvalid($run['node'], 'nodes');
         $this->assertInvalid($run['category'], 'categories');
-        foreach ($run['file'] as $file => $call) $this->assertInvalid($call, 'directory', $file);
+        foreach ($run['file'] as $file => $call) $this->assertInvalid($call, 'files', $file);
         $this->assertNotNull($run['kept']['row']);
         $this->assertNotNull($run['kept']['node']);
         $this->assertSame(['ok' => true, 'value' => null], $run['done']);
         foreach (['row', 'node', 'fields', 'uploads', 'rating'] as $key) $this->assertNull($run['trace'][$key], $key.' is left after the delete');
-        $this->assertSame([], $run['walk'], 'The empty directory of the deleted type was not kept as it was');
+        $this->assertSame([false, false, true], $run['walk'], 'The tree of empty folders did not leave with the deleted type, or the root of the types went with it');
         $this->assertSame(['1' => '', '2' => 'forum,node-news,node-docs', '3' => 'node,voting'], $run['admins'], 'The right of the deleted type was left');
         $this->assertInvalid($run['reuse'], 'name', 'The name of a deleted type was registered again, its gone path would point at the new one');
         $this->assertRefused($run['again'], 1, 'The node type does not exist', 'again');
@@ -325,7 +325,7 @@ final class NodeConfigTest extends TestCase
         $this->assertTrue($run['trace']);
         $this->assertSame(['ok' => true, 'value' => 3], $run['off']);
         $this->assertSame(['ok' => true, 'value' => null], $run['delete'], 'An empty directory keeps the type from being deleted');
-        $this->assertSame([], $run['kept'], 'The directory of the deleted type was not kept empty');
+        $this->assertFalse($run['kept'], 'The empty directory did not leave with the deleted type');
     }
 
     # A writer dies before and after its commit: the type is held, other type writes wait, and the restore follows the database or refuses a row that fits neither side

@@ -228,6 +228,7 @@ function getFileNote(array $res, string $op): string {
         'filled' => _UPLOADS_FILLED,
         'loop' => _UPLOADS_BADDEST,
         'name' => _UPLOADS_BADNAME,
+        'type' => _ERROR_FILE,
         'closed' => _ACCESSDENIED,
         default => _ERROR_UP,
     };
@@ -242,7 +243,9 @@ function setFileAction(string $op): void {
     $dir = getAdminFilePath('back', 'post');
     $mark = getVar('post', 'mark[]', 'raw', []);
     $mark = is_array($mark) ? array_values(array_filter($mark, 'is_string')) : [];
-    $back = getAdminFileBack($dir).((getVar('post', 'unused', 'num', 0) === 1) ? '&unused=1' : '');
+    $keep = ['unused' => (getVar('post', 'unused', 'num', 0) === 1) ? 1 : 0, 'find' => mb_substr(getAdminFilePath('find', 'post'), 0, 60),
+        'sort' => getVar('post', 'sort', 'var', ''), 'desc' => getVar('post', 'desc', 'num', 0), 'num' => getVar('post', 'num', 'num', 0)];
+    $back = getAdminFileBack($dir).(array_filter($keep) ? '&'.http_build_query(array_filter($keep), '', '&', PHP_QUERY_RFC3986) : '');
     $pass = checkAdminPost('uploads');
     unset($_POST['token']);
     if (!$pass) setRedirect($back, false, 302, _TOKENMISS, true);
@@ -559,6 +562,10 @@ function configsave(): void {
     $warn = !checkAdminPost('uploads');
     $text = _TOKENMISS;
     $drop = [];
+    $note = $warn ? '' : checkNumPost(['twidth' => [_TPWIDTH, 1, 10000], 'theight' => [_TPHEIGHT, 1, 10000], 'size[]' => [_FSIZE._FIN, 0.01, 1000000.0],
+        'width[]' => [_AWIDTH._AIN, 1, 100000], 'height[]' => [_AHEIGHT._AIN, 1, 100000], 'up[]' => [_FILEUP, 1, 1000], 'allsize[]' => [_FSIZEALL._FIN, 0.01, 1000000.0],
+        'gdwidth[]' => [_GDWIDTH._AIN, 1, 10000], 'asum[]' => [_EDFILEA, 0, 1000000], 'usum[]' => [_EDFILEU, 0, 1000000], 'gsum[]' => [_EDFILEG, 0, 1000000]]);
+    if ($note !== '') [$warn, $text] = [true, $note];
     if (!$warn) {
     $serv = getUploadService();
     $known = $serv::getSupportedTypes();

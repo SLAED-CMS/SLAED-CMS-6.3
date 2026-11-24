@@ -108,6 +108,7 @@ define('_NODE_SYNCOK','Źródło się nie zmieniło.');
 define('_NODE_SYNCSKIP','Źródło nie zostało sprawdzone: materiał został w międzyczasie zmieniony lub jest w koszu.');
 define('_NODE_TCREATED','Typ został utworzony jako wyłączony. Sprawdź jego ustawienia i włącz go.');
 define('_NODE_TDELETED','Typ został usunięty.');
+define('_NODE_TFILES','W katalogu plików typu %s leżą pliki, dlatego nic nie wykonano. Usuń je lub przenieś w dziale „Pobierania” i powtórz.');
 define('_NODE_TGUARD','Typ %s nie został włączony: serwer WWW nie blokuje bezpośredniego dostępu do jego katalogu plików lub katalog nie jest zapisywalny.');
 define('_NODE_TSAVED','Typ został zapisany.');
 define('_NODE_TYPEOFF','Typ został wyłączony.');

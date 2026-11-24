@@ -251,7 +251,10 @@ final class FileManagerCatalogTest extends TestCase
     public function theAreaOfTheScreenDecidesTheRoot(): void
     {
         $body = $this->getBody('core/admin.php', 'getAdminFileManager');
-        $this->assertStringContainsString("new FileManager('uploads', UPLOADS_DIR)", $body, 'The catalogue is not rooted at the upload tree');
+        $this->assertStringContainsString("new FileManager('uploads', UPLOADS_DIR, ['type' => \$take])", $body, 'The catalogue is not rooted at the upload tree');
+        $rule = "getUploadService()->checkTypePolicy(\$ext, getAdminUploadRule(\$dir)) === ''";
+        $this->assertStringContainsString($rule, $body, 'A new name of an upload is not held to the rule of its folder');
+        $this->assertStringContainsString("'type' => _ERROR_FILE,", $this->getBody('admin/modules/uploads.php', 'getFileNote'), 'A refused extension says nothing of the format');
         $this->assertStringContainsString("new FileManager('system', BASE_DIR)", $body, 'The system area is not rooted at the site');
         $this->assertStringContainsString("new FileManager('theme', PUBLIC_DIR.'/templates/'.getAdminFileTheme())", $body, 'The theme area is not rooted at one theme');
         $this->assertStringContainsString('preg_match(\'#^[a-z0-9_-]+$#i\', $name)', $this->getBody('core/admin.php', 'getAdminFileTheme'), 'A theme name is no plain folder name');
@@ -298,14 +301,19 @@ final class FileManagerCatalogTest extends TestCase
         $this->assertStringContainsString('getUploadsSearch(', $body, 'The directory selector the screen navigates by is gone');
     }
 
-    # The directory stands at its own length and the page carries it: no pager, no box of its own to scroll, and the settings say how many objects one answer may hold
+    # The directory opens by the pages of the panel and scrolls with the page: the pager of the canon under the list, no box of its own, no list length of its own
     #[Test]
-    public function theDirectoryIsScrolledAndNotPaged(): void
+    public function theDirectoryIsPagedAndScrollsWithThePage(): void
     {
         $body = $this->getBody('core/admin.php', 'getAdminFileShell');
-        $this->assertStringNotContainsString('pager_html', $body, 'The catalogue still builds a pager for the directory');
-        $this->assertStringNotContainsString("'num' =>", $body, 'An address of the catalogue still carries a page number');
-        $this->assertStringNotContainsString('array_slice($all', $body, 'The administration is answered a part of the directory instead of all of it');
+        $this->assertStringContainsString('$limit = getListLimit($count);', $body, 'A page of the catalogue is not the rows of a panel list');
+        $this->assertStringContainsString('array_slice($all, ($page - 1) * $limit, $limit)', $body, 'The catalogue answers the whole directory in one page');
+        $this->assertStringContainsString('getTplPagerView($page, $pages, getPageSpan(), $link, ', $body, 'The catalogue draws a pager of its own');
+        $this->assertStringContainsString('$man->getFileList($dir, true)', $body, 'The catalogue reads a full descriptor of every object to show one page');
+        $list = $this->getFile('public/templates/admin/partials/file-browser-list.html');
+        $this->assertStringContainsString('{{{ pager_html }}}', $list, 'The list leaves no place for the pager');
+        $this->assertStringContainsString('data-sl-table-sort data-sort-ready="1"', $list, 'Tablesort would sort one page of a directory the server sorts whole');
+        $this->assertStringContainsString('aria-sort="{{ col.state }}" hx-get="{{ col.url }}"', $list, 'A column title does not ask the server for its order');
         foreach (['core/system.php', 'core/admin.php', 'admin/modules/uploads.php'] as $path) {
             $this->assertStringNotContainsString('adminlist', $this->getFile($path), 'The retired list-length setting still lives in '.$path);
         }
@@ -313,7 +321,8 @@ final class FileManagerCatalogTest extends TestCase
         $this->assertStringContainsString("'moderfiles' => (int)(\$con[7] ?? 0)", $rule, 'The stored rule was not closed up after the retired field was taken out of it');
         $this->assertStringNotContainsString('$con[12]', $rule, 'The rule still reads a position the stored strings no longer carry');
         $shell = $this->getFile('public/templates/admin/partials/file-browser.html');
-        $this->assertStringNotContainsString('pager_html', $shell, 'The shell still leaves a place for the pager');
+        $this->assertStringContainsString("#slfmbody [name='sort'], #slfmbody [name='desc']", $shell, 'A search forgets the sort of the list it filters');
+        $this->assertStringContainsString('{% for item in keep %}', $shell, 'The form of an operation does not carry the page, the sort and the search back');
         $css = $this->getFile('public/templates/admin/assets/css/theme.css');
         $this->assertDoesNotMatchRegularExpression('#\.sl-fm-scroll \{[^}]*max-height#', $css, 'The list still stands in a box of its own height');
         $this->assertDoesNotMatchRegularExpression('#\.sl-fm-scroll \{[^}]*overflow#', $css, 'The list still scrolls inside itself instead of with the page');

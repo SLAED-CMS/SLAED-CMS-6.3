@@ -46,23 +46,23 @@ class FileManager {
         $this->flags = $flags;
     }
 
-    # List one directory as descriptors, directories first; a hidden entry is dropped here and refused again on a direct request, as hiding is no protection
-    public function getFileList(string $dir): array {
+    # List one directory as descriptors, directories first, short ones for a list that pages; a hidden entry is dropped here and refused again on a direct request
+    public function getFileList(string $dir, bool $lite = false): array {
         $pair = $this->getPathPair($dir);
         if ($pair['full'] === '' || !is_dir($pair['full']) || !$this->checkFileAccess($dir, 'list')) return [];
         $out = [];
         foreach (scandir($pair['full']) ?: [] as $file) {
             if ($file === '.' || $file === '..') continue;
             $rel = ($pair['rel'] === '') ? $file : $pair['rel'].'/'.$file;
-            $one = $this->getFileData($rel);
+            $one = $this->getFileData($rel, $lite);
             if ($one !== []) $out[] = $one;
         }
         usort($out, static fn(array $one, array $two): int => [$one['kind'] !== 'dir', $one['name']] <=> [$two['kind'] !== 'dir', $two['name']]);
         return $out;
     }
 
-    # One object as its descriptor or empty; existence is asked again after realpath(), whose cache outlives a removed object, and the editor never gets realpath
-    public function getFileData(string $path): array {
+    # One object as its descriptor or empty, existence asked again after realpath(), whose cache outlives a removed object; the short one opens no file and names no capability
+    public function getFileData(string $path, bool $lite = false): array {
         $pair = $this->getPathPair($path);
         if ($pair['full'] === '' || !file_exists($pair['full'])) return [];
         $rule = $this->getPathRules($pair['rel']);
@@ -70,9 +70,6 @@ class FileManager {
         $isdir = is_dir($pair['full']);
         $ext = $isdir ? '' : strtolower(pathinfo($pair['full'], PATHINFO_EXTENSION));
         $kind = self::getFileKind($isdir, $ext);
-        $dims = $this->getImageBounds($pair['full'], $kind, $ext);
-        $prev = in_array($kind, ['image', 'audio', 'video', 'document'], true);
-        $edit = $this->isFileEditable($pair['rel']);
         $data = [
             'name' => ($pair['rel'] === '') ? basename($this->root) : basename($pair['rel']),
             'path' => $pair['rel'],
@@ -80,6 +77,12 @@ class FileManager {
             'extension' => $ext,
             'size' => $isdir ? 0 : max(0, (int)filesize($pair['full'])),
             'mtime' => max(0, (int)filemtime($pair['full'])),
+        ];
+        if ($lite) return $data;
+        $dims = $this->getImageBounds($pair['full'], $kind, $ext);
+        $prev = in_array($kind, ['image', 'audio', 'video', 'document'], true);
+        $edit = $this->isFileEditable($pair['rel']);
+        $data += [
             'url' => $this->getFileLink($pair['full']),
             'thumbnail' => ($kind === 'image') ? $this->getThumbLink($pair['full']) : '',
             'width' => $dims['width'],
@@ -403,7 +406,7 @@ class FileManager {
         return $done ? ['ok' => true, 'error' => '', 'path' => $new['rel']] : self::getPathFail($stop);
     }
 
-    # Move, rename or copy one object, source and destination asked of the policy apart; a copy reads the source, a move or rename writes and deletes it
+    # Move, rename or copy one object, each side asked of the policy apart; in the upload area a file takes a new extension only by the flag type, closed without it
     private function updatePathEntry(array $pair, string $dest, string $flag): array {
         $new = $this->getMakePath($dest);
         $copy = $flag === 'copy';
@@ -413,6 +416,10 @@ class FileManager {
         $rule = $this->getPathRules($pair['rel']);
         $okay = $copy ? $rule['read'] : ($rule['write'] && $rule['delete']);
         if (!$okay || !$this->getPathRules($new['rel'])['write'] || !$this->getPathRules($new['dir'])['write']) return self::getPathFail('closed');
+        $ext = strtolower(pathinfo($new['rel'], PATHINFO_EXTENSION));
+        $same = is_dir($pair['full']) || $ext === strtolower(pathinfo($pair['rel'], PATHINFO_EXTENSION));
+        $take = $this->flags['type'] ?? null;
+        if ($this->mode === 'uploads' && !$same && !($take instanceof Closure && $take($new['dir'], $ext))) return self::getPathFail('type');
         if (is_dir($pair['full']) && str_starts_with($new['full'], $pair['full'].'/')) return self::getPathFail('loop');
         $locks = self::getPathLocks([dirname($pair['full']), dirname($new['full'])]);
         if ($locks === []) return self::getPathFail('lock');

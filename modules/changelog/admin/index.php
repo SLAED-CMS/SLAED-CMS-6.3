@@ -192,6 +192,8 @@ function configsave(): void {
     $text = $iswarn ? _TOKENMISS : _SUCCSAVE;
     $part = array_filter(array_map(fn(string $v): string => getVar('post', $v, 'raw', ''), ['source', 'ghowner', 'ghrepo', 'ghtoken']), fn(string $v): bool => $v !== '');
     if (!$iswarn && !isAdmin(true) && $part) [$iswarn, $text] = [true, _ACCESSDENIED];
+    $note = $iswarn ? '' : checkNumPost(['limit' => [_CHLOG_LIMIT, 10, CHLOG_MAX_LIMIT], 'cachettl' => [_CHLOG_CACHE_TTL, 0, 3600]], true);
+    if ($note !== '') [$iswarn, $text] = [true, $note];
     if (!$iswarn) {
         $confdata = (isAdmin(true) ? [
             'source' => chlogSource(getVar('post', 'source', 'var', 'local')),
@@ -199,9 +201,9 @@ function configsave(): void {
             'ghrepo' => trim(getVar('post', 'ghrepo', 'text', '')),
             'ghtoken' => trim(getVar('post', 'ghtoken', 'text', '')),
         ] : array_intersect_key($conf['changelog'] ?? [], array_flip(['source', 'ghowner', 'ghrepo', 'ghtoken']))) + [
-            'limit' => chlogClamp(getVar('post', 'limit', 'num', 50), 10, CHLOG_MAX_LIMIT),
+            'limit' => getVar('post', 'limit', 'num', 50),
             ...getPagerPost(),
-            'cachettl' => chlogClamp(getVar('post', 'cachettl', 'num', 900), 0, 3600),
+            'cachettl' => getVar('post', 'cachettl', 'num', 900),
             'grpdate' => getVar('post', 'grpdate', 'num', 0),
             'showfile' => getVar('post', 'showfile', 'num', 0),
             'showstat' => getVar('post', 'showstat', 'num', 0),

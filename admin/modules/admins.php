@@ -109,7 +109,7 @@ function add(): void {
     } else {
         $name = getVar('post', 'aname', 'name', '');
         $title = getVar('post', 'title', 'title', '');
-        $url = getVar('post', 'url', 'url', '');
+        $url = filterWebUrl(getVar('post', 'url'));
         $email = getVar('post', 'email', 'email', '');
         $super = getVar('post', 'super', 'bool', 0) ? 1 : 0;
         $editor = getVar('post', 'editor', 'var', (string)($conf['editor']['admin'] ?? 'plain'));
@@ -330,7 +330,7 @@ function save(): void {
     $warn = !checkAdminPost('admins');
     $name = getVar('post', 'aname', 'name', '');
     $title = mb_substr(getVar('post', 'title', 'title', ''), 0, 50, 'utf-8');
-    $url = filterCutText(getVar('post', 'url', 'url', ''), 255);
+    $url = mb_substr(filterWebUrl(getVar('post', 'url')), 0, 255, 'utf-8');
     $email = getVar('post', 'email', 'email', '');
     $pwd = getVar('post', 'pwd', 'raw', '');
     $ptwo = getVar('post', 'pwdtwo', 'raw', '');

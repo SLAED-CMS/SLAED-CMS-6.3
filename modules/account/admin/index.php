@@ -192,14 +192,14 @@ function add(bool $fresh = false): void {
     } else {
         $uid = getVar('post', 'uid', 'num', 0);
         $uname = getVar('post', 'uname', 'name', '');
-        $rank = getVar('post', 'rank', 'text', '');
+        $rank = getVar('post', 'rank');
         $email = getVar('post', 'email', 'text', '');
-        $site = getVar('post', 'site', 'url', '');
+        $site = filterWebUrl(getVar('post', 'site'));
         $avatar = getVar('post', 'avatar', 'text', '');
         $reg = getVar('post', 'reg', 'time', date('Y-m-d H:i:s'));
-        $occ = getVar('post', 'occ', 'text', '');
-        $from = getVar('post', 'from', 'text', '');
-        $inter = getVar('post', 'inter', 'text', '');
+        $occ = getVar('post', 'occ', 'title', '');
+        $from = getVar('post', 'from', 'title', '');
+        $inter = getVar('post', 'inter', 'title', '');
         $sig = filterSourceText(getVar('post', 'sig', 'raw', ''), isAdmin(true));
         $view = getVar('post', 'view', 'num', 0);
         $pass = getVar('post', 'pass', 'text', '');
@@ -564,12 +564,12 @@ function addsave(): void {
     $uname = getVar('post', 'uname', 'name');
     $rank = filterCutText(getVar('post', 'rank'), 25);
     $email = getVar('post', 'email');
-    $site = filterCutText(getVar('post', 'site', 'url'), 255);
+    $site = mb_substr(filterWebUrl(getVar('post', 'site')), 0, 255, 'utf-8');
     $avatar = filterCutText(getVar('post', 'avatar', '', ''), 255);
     $reg = getVar('req', 'reg', 'time');
-    $occ = filterCutText(getVar('post', 'occ'), 100);
-    $from = filterCutText(getVar('post', 'from'), 100);
-    $inter = filterCutText(getVar('post', 'inter'), 150);
+    $occ = mb_substr(getVar('post', 'occ', 'title'), 0, 100, 'utf-8');
+    $from = mb_substr(getVar('post', 'from', 'title'), 0, 100, 'utf-8');
+    $inter = mb_substr(getVar('post', 'inter', 'title'), 0, 150, 'utf-8');
     $sig = filterSourceText(getVar('post', 'sig', 'raw', ''), isAdmin(true));
     $view = getVar('post', 'view', 'num');
     $pass = getVar('post', 'pass');
@@ -593,6 +593,7 @@ function addsave(): void {
     [$fold] = $uid ? ($db->getSqlRow($db->getSqlQuery('SELECT field FROM '.PREFIX_DB.'_users WHERE id = :id', ['id' => $uid])) ?: ['']) : [''];
     $flds = getFieldsPost('account', (string)$fold);
     $field = $flds['json'];
+    $olda = $uid ? (string)($db->getSqlRow($db->getSqlQuery('SELECT avatar FROM '.PREFIX_DB.'_users WHERE id = :id', ['id' => $uid]))['avatar'] ?? '') : '';
     $mail = getVar('post', 'mail', 'num');
     if (!$uid && (!$uname || !$email)) $stop[] = _ERROR_ALL;
     $stop = array_merge((array)$stop, $flds['stop']);
@@ -665,6 +666,7 @@ function addsave(): void {
             add($twice);
             return;
         }
+        deleteUserAvatar($olda);
         $data = ['aid' => intval(substr($admin[0], 0, 11)), 'note' => $pnote, 'points' => intval($pdiff)];
         if ($pdiff !== '' && !$pnt->addEvent('adjust', 'account', 'adjust:'.$pkey, (int)$uid, $data)) {
             setRedirect($afile.'.php?name=account&op=add&id='.$uid, false, 302, _POINTS_BADSAVE, true);
@@ -1056,8 +1058,11 @@ function save(): void {
     global $afile, $conf;
     $iswarn = !checkAdminPost('account');
     $text = $iswarn ? _TOKENMISS : _SUCCSAVE;
+    $note = $iswarn ? '' : checkNumPost(['amaxsize' => [_FSIZE._FIN, 0.01, 1000000.0], 'aquota' => [_FSIZEALL._FIN, 0.01, 1000000.0], 'awidth' => [_AWIDTH._AIN, 1, 10000],
+        'aheight' => [_AHEIGHT._AIN, 1, 10000]]);
+    if ($note !== '') [$iswarn, $text] = [true, $note];
     if (!$iswarn) {
-        $protect = ['\n' => '', '\t' => '', '\r' => '', ' ' => ''];
+        $protect =['\n' => '', '\t' => '', '\r' => '', ' ' => ''];
         $types = implode(',', array_filter(explode(',', preg_replace('/[^a-z0-9,]/', '', strtolower(getVar('post', 'atypefile', 'raw', ''))) ?? '')));
         $bytes = static function (mixed $val, int $back): int {
             $num = (int)round(min((float)str_replace(',', '.', is_string($val) ? $val : '0'), 1e9) * 1048576);
@@ -1111,6 +1116,7 @@ function delete(): void {
     global $db, $afile, $com, $prv;
     $iswarn = !checkAdminPost('account');
     $act = static function (int $id) use ($db, $com, $prv): bool {
+        $ava = (string)($db->getSqlRow($db->getSqlQuery('SELECT avatar FROM '.PREFIX_DB.'_users WHERE id = :id', ['id' => $id]))['avatar'] ?? '');
         $open = $db->setSqlBegin();
         $gone = $open ? $db->getSqlQuery('DELETE FROM '.PREFIX_DB.'_users WHERE id = :id', ['id' => $id]) : false;
         $ok = $gone && $gone->rowCount() > 0
@@ -1121,6 +1127,7 @@ function delete(): void {
             && $prv->deleteUser($id)
             && $db->setSqlCommit();
         if ($open && !$ok) $db->setSqlRollback();
+        if ($ok) deleteUserAvatar($ava);
         return $ok;
     };
     [$from, $where, $pars] = getAccountScope('', 'post');

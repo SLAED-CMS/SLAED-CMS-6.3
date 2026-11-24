@@ -108,6 +108,7 @@ define('_NODE_SYNCOK','The source has not changed.');
 define('_NODE_SYNCSKIP','The source was not checked: the material changed meanwhile or is in the trash.');
 define('_NODE_TCREATED','The type has been created disabled. Check its settings and switch it on.');
 define('_NODE_TDELETED','The type has been deleted.');
+define('_NODE_TFILES','The upload directory of the type %s holds files, so nothing was done. Delete or move them in the section "Uploads" and try again.');
 define('_NODE_TGUARD','The type %s was not switched on: the web server does not refuse direct access to its upload directory or the directory is not writable.');
 define('_NODE_TSAVED','The type has been saved.');
 define('_NODE_TYPEOFF','The type has been switched off.');

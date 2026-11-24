@@ -899,10 +899,11 @@ function mailconf(): void {
         'content_html' => getMailPanel(),
         'hidden' => [
             ['nameattr' => 'name', 'valueattr' => 'newsletter'],
-            ['nameattr' => 'op', 'valueattr' => 'mailsave'],
             ['nameattr' => 'token', 'valueattr' => getSiteToken('newsletter')],
         ],
         'is_valid' => true,
+        'name_attr' => 'op',
+        'value_attr' => 'mailsave',
         'submit_label' => _SAVE,
     ]);
     echo $cont.$tpl->getHtmlPart('box', ['content_html' => $form]);
@@ -914,8 +915,12 @@ function mailsave(): void {
     global $afile, $conf;
     $warn = !checkAdminPost('newsletter');
     $text = $warn ? _TOKENMISS : _SUCCSAVE;
+    $note = $warn ? '' : checkNumPost(['mailpopport' => [_MAIL_POPPORT, 1, 65535], 'mailport' => [_MAIL_PORT, 1, 65535], 'mailtime' => [_MAIL_TIMEOUT, 1, 600],
+        'mailbatch' => [_MAIL_BATCH, 1, 10000], 'mailrate' => [_MAIL_RATE, 0, 100000], 'mailtries' => [_MAIL_TRIES, 1, 100], 'mailback' => [_MAIL_BACKOFF, 1, 86400],
+        'mailkeep' => [_MAIL_KEEP, 1, 3650], 'mailbulk' => [_MAIL_KEEPBULK, 1, 3650], 'mailttl' => [_MAIL_DNSTTL, 60, 31536000]]);
+    if ($note !== '') [$warn, $text] = [true, $note];
     if (!$warn) {
-        $mtrans = getVar('post', 'mailtrans', 'var', 'php');
+        $mtrans =getVar('post', 'mailtrans', 'var', 'php');
         if (!in_array($mtrans, ['php', 'sendmail', 'smtp'], true)) $mtrans = 'php';
         $msecur = getVar('post', 'mailsecure', 'var', 'none');
         if (!in_array($msecur, ['none', 'tls', 'ssl'], true)) $msecur = 'none';
@@ -945,14 +950,14 @@ function mailsave(): void {
             'auth' => getVar('post', 'mailauth', 'num'),
             'user' => trim(getVar('post', 'mailuser', 'raw')),
             'timeout' => getVar('post', 'mailtime', 'num', 10),
-            'batch' => max(1, getVar('post', 'mailbatch', 'num', 25)),
-            'rate' => max(0, getVar('post', 'mailrate', 'num', 60)),
-            'tries' => max(1, getVar('post', 'mailtries', 'num', 5)),
-            'backoff' => max(1, getVar('post', 'mailback', 'num', 300)),
-            'keep' => max(1, getVar('post', 'mailkeep', 'num', 30)),
-            'keepbulk' => max(1, getVar('post', 'mailbulk', 'num', 3)),
+            'batch' => getVar('post', 'mailbatch', 'num', 25),
+            'rate' => getVar('post', 'mailrate', 'num', 60),
+            'tries' => getVar('post', 'mailtries', 'num', 5),
+            'backoff' => getVar('post', 'mailback', 'num', 300),
+            'keep' => getVar('post', 'mailkeep', 'num', 30),
+            'keepbulk' => getVar('post', 'mailbulk', 'num', 3),
             'verify' => getVar('post', 'mailverify', 'num'),
-            'dnsttl' => max(60, getVar('post', 'mailttl', 'num', 604800)),
+            'dnsttl' => getVar('post', 'mailttl', 'num', 604800),
         ];
         if ($mpass !== '') $mail['pass'] = $mpass;
         $ppass = getVar('post', 'mailpoppass', 'raw');
@@ -1045,13 +1050,16 @@ function configsave(): void {
     global $afile;
     $warn = !checkAdminPost('newsletter');
     $text = $warn ? _TOKENMISS : _SUCCSAVE;
+    $note = $warn ? '' : checkNumPost(['abort' => [_NLABORT, 1, 100], 'bouncemax' => [_NLBOUNCE, 1, 100], 'breakwin' => [_NLBREAK, 1, 1000000],
+        'canary' => [_NLCANARY, 0, 1000000], 'canarymin' => [_NLCANMIN, 0, 10000000]]);
+    if ($note !== '') [$warn, $text] = [true, $note];
     if (!$warn) {
         $content = [
-            'abort' => max(1, min(100, getVar('post', 'abort', 'num', 10))),
-            'bouncemax' => max(1, getVar('post', 'bouncemax', 'num', 2)),
-            'breakwin' => max(1, getVar('post', 'breakwin', 'num', 100)),
-            'canary' => max(0, getVar('post', 'canary', 'num', 100)),
-            'canarymin' => max(0, getVar('post', 'canarymin', 'num', 500)),
+            'abort' => getVar('post', 'abort', 'num', 10),
+            'bouncemax' => getVar('post', 'bouncemax', 'num', 2),
+            'breakwin' => getVar('post', 'breakwin', 'num', 100),
+            'canary' => getVar('post', 'canary', 'num', 100),
+            'canarymin' => getVar('post', 'canarymin', 'num', 500),
             'unsub' => min(1, max(0, getVar('post', 'unsub', 'num', 1))),
         ];
         $warn = !setConfigFile('newsletter.php', $content);

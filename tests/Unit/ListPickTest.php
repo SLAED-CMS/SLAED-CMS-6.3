@@ -166,6 +166,44 @@ final class ListPickTest extends TestCase
         $this->assertTrue($data['warn'], 'A system job counted as deleted');
     }
 
+    # The address the administrator posts a ban from, behind a trusted proxy too, the posted address or range, and whether it covers that address
+    public static function getOwnBans(): array
+    {
+        $near = ['REMOTE_ADDR' => '203.0.113.7'];
+        $long = ['REMOTE_ADDR' => '2001:db8::7'];
+        $far = ['REMOTE_ADDR' => '198.51.100.1', 'HTTP_X_FORWARDED_FOR' => '203.0.113.7'];
+        return [
+            'own v4 address' => [$near, '203.0.113.7', true],
+            'own v4 range' => [$near, '203.0.113.0/24', true],
+            'own v6 address spelled long' => [$long, '2001:db8:0:0:0:0:0:7', true],
+            'own v6 range' => [$long, '2001:db8::/32', true],
+            'own address behind the proxy' => [$far, '203.0.113.0/24', true],
+            'foreign v4 address' => [$near, '203.0.113.8', false],
+            'foreign v4 range' => [$near, '198.51.100.0/24', false],
+            'foreign v6 range' => [$long, '2001:db9::/32', false],
+            'range of the other family' => [$near, '2001:db8::/32', false],
+            'the proxy itself' => [$far, '198.51.100.1', false],
+        ];
+    }
+
+    # A ban over the address its administrator posts from would close the panel to them, so it is refused whole and names that address; any other ban is stored
+    #[Test]
+    #[DataProvider('getOwnBans')]
+    public function aBanOfTheOwnAddressIsRefused(array $server, string $cidr, bool $own): void
+    {
+        $data = $this->getProbe(['file' => 'admin/modules/security.php', 'func' => 'bansave', 'token' => true, 'server' => $server,
+            'conf' => ['security' => ['blocker_ip' => '', 'blocker_user' => '', 'proxy' => '198.51.100.1/32']], 'post' => ['kind' => 'ip', 'cidr' => $cidr, 'time' => 1]]);
+        $this->assertSame($own, $data['warn'], 'The ban '.$cidr.' was '.($own ? 'stored' : 'refused').': '.$data['text']);
+        if ($own) {
+            $this->assertSame([], $data['cfg'], 'A refused ban wrote the configuration');
+            $addr = $server['HTTP_X_FORWARDED_FOR'] ?? $server['REMOTE_ADDR'];
+            $this->assertSame('_sec_banself '.$addr, $data['text'], 'The refusal does not name the address of the administrator');
+            return;
+        }
+        $this->assertSame('_succsave', $data['text']);
+        $this->assertMatchesRegularExpression('#^[0-9a-f.:]+/\d+\|0\|\d+\|_bann_info\|\|$#', $data['cfg']['security.php']['blocker_ip'], 'The stored ban has another shape');
+    }
+
     # Every handler a row drop of a list posts to reads the rows of id[] after its token, the ones of Node, the users and the polls included
     #[Test]
     public function everyDropHandlerReadsIds(): void

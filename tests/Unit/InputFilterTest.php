@@ -83,6 +83,13 @@ final class InputFilterTest extends TestCase
             $this->getProbe()['url']);
     }
 
+    # filterWebUrl() returns the typed address for a store of plain text, and the type url of getVar() escapes the same address for the stores that still keep it so
+    #[Test]
+    public function urlFilterEscapesNothing(): void
+    {
+        $this->assertSame(['http://example.com/a?b=1&c="d"', 'http://example.com/a?b=1&amp;c=&quot;d&quot;'], $this->getProbe()['urlraw']);
+    }
+
     # filterHtml() encodes the dollar sign and quotes; a lone backslash is consumed by stripslashes before the encoding runs
     #[Test]
     public function htmlFilterEncodesTemplateCharacters(): void

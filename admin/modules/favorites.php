@@ -157,6 +157,8 @@ function save(): void {
     global $afile;
     $warn = !checkAdminPost('favorites');
     $text = $warn ? _TOKENMISS : _SUCCSAVE;
+    $note = $warn ? '' : checkNumPost(['favorites' => [_FAVOR_UMAX, 1, 100000]]);
+    if ($note !== '') [$warn, $text] = [true, $note];
     if (!$warn) {
         $cont = [
             'favorites' => getVar('post', 'favorites', 'num'),

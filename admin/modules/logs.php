@@ -97,7 +97,7 @@ function logview(): void {
         $lim = getListLimit(fn(): int => Logger::getEntries($chans[$file], $filt, 1, 0)['total']);
         $log = Logger::getEntries($chans[$file], $filt, $num, $lim);
         $pages = max(1, (int)ceil($log['total'] / $lim));
-        $num = min($num, $pages);
+        if ($num > $pages) [$num, $log] = [$pages, Logger::getEntries($chans[$file], $filt, $pages, $lim)];
         $pick = static function(string $name, string $label, array $list, string $cur, string $all): array {
             $opts = ($all !== '') ? [['value_attr' => '', 'label_text' => $all, 'is_selected' => $cur === '']] : [];
             foreach ($list as $key => $text) $opts[] = ['value_attr' => (string)$key, 'label_text' => $text, 'is_selected' => (string)$key === $cur];
@@ -215,7 +215,7 @@ function logins(): void {
     $lim = getListLimit(fn(): int => getLoginLog($filt, 1, 0)['total']);
     $log = getLoginLog($filt, $num, $lim);
     $pages = max(1, (int)ceil($log['total'] / $lim));
-    $num = min($num, $pages);
+    if ($num > $pages) [$num, $log] = [$pages, getLoginLog($filt, $pages, $lim)];
     $pick = static function(string $name, string $label, array $list, string $cur): array {
         $opts = [['value_attr' => '', 'label_text' => _ALL, 'is_selected' => $cur === '']];
         foreach ($list as $key => $text) $opts[] = ['value_attr' => $key, 'label_text' => $text, 'is_selected' => $key === $cur];
@@ -304,6 +304,8 @@ function configsave(): void {
     global $conf, $afile;
     $warn = !checkAdminPost('logs');
     $text = $warn ? _TOKENMISS : _SUCCSAVE;
+    $note = $warn ? '' : checkNumPost(['log_size' => [_SEC_LOG_SIZE, 1024, 1073741824]]);
+    if ($note !== '') [$warn, $text] = [true, $note];
     if (!$warn) {
         $cont = ['log_size' => getVar('post', 'log_size', 'num', '1048576')];
         foreach (['error_log', 'write_h', 'write_w', 'log', 'log_a', 'log_u'] as $name) $cont[$name] = getVar('post', $name, 'num');

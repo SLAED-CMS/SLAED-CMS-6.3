@@ -105,6 +105,9 @@ function save(): void {
     if ($tab < 0 || $tab > 1) $tab = 0;
     $iswarn = !checkAdminPost('rss');
     $text = $iswarn ? _TOKENMISS : _SUCCSAVE;
+    $note = ($iswarn || $tab !== 1) ? '' : checkNumPost(['min' => [_RSSMIN, 1, 1000], 'max' => [_RSSMAX, 1, 1000]]);
+    if ($note === '' && !$iswarn && $tab === 1) $note = checkNumPost(['min' => [_RSSMIN, 1, getVar('post', 'max', 'num', 100)]]);
+    if ($note !== '') [$iswarn, $text] = [true, $note];
     if (!$iswarn) {
         $cont = [];
         if ($tab === 1) {

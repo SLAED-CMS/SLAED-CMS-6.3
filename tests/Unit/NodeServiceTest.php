@@ -93,6 +93,7 @@ final class NodeServiceTest extends TestCase
             'deleteNode' => ['int id', 'int version', 'Comment com', 'void'],
             'deleteNodeAssetReport' => ['int id', 'NodeType type', 'bool useful', 'void'],
             'deleteNodeCategory' => ['int id', 'void'],
+            'deleteNodeFiles' => ['NodeType type', 'array list', 'void'],
             'deleteNodePoll' => ['int id', 'void'],
             'deleteNodeRemains' => ['string name', 'void'],
             'deleteNodeType' => ['string name', 'int version', 'void'],
@@ -280,7 +281,7 @@ final class NodeServiceTest extends TestCase
     }
 
     # Delete: the stale and the foreign are refused; the physical delete takes every row of the material, compensates the publication once
-    # The delete leaves the file and a child as a root, and costs six Node statements besides Point
+    # The delete leaves a file another row still names and a child as a root, and costs six Node statements besides Point
     #[Test]
     public function aPhysicalDeleteTakesEveryRowAndCompensatesThePublication(): void
     {
@@ -293,9 +294,59 @@ final class NodeServiceTest extends TestCase
         $this->assertSame([['uid' => 3, 'points' => 1, 'rid' => null]], $run['origin']);
         $this->assertSame([['uid' => 3, 'points' => -1, 'rid' => $run['oid']]], $run['reverse'], 'The compensation does not point at its origin');
         $this->assertSame(['nodes' => 0, 'node_assets' => 0, 'node_categories' => 0], $run['rows']);
-        $this->assertTrue($run['file'], 'The delete removed the file a resource pointed at');
+        $this->assertTrue($run['file'], 'The delete removed a file another row still names');
         $this->assertSame([], $run['child'], 'The parent link of a child survived the delete of its parent');
         $this->assertSame(9, $run['sqlnode'], 'The statements of a physical delete: favorites, paths and the locking reads of resources and comments');
+    }
+
+    # A stored file leaves with its last row after the write: a replaced, a cleared and a deleted resource take it together with its thumbnail
+    # A second resource, a text, a file address inside [usehtml] and a live comment keep it; a legacy name, a link and a file of another folder are never touched
+    #[Test]
+    public function aFileLeavesWithItsLastRow(): void
+    {
+        $run = $this->getRuns()['left'];
+        $this->assertTrue($run['start'], 'The files of the section were not written');
+        $this->assertSame([false, true, true], $run['refused'], 'A refused save removed a file');
+        $this->assertSame([false, true, true], $run['replace'], 'A replaced file stayed, or the new or the untouched one went');
+        $this->assertSame([false, true], $run['clear'], 'The file of a cleared slot stayed, or the kept one went');
+        $this->assertSame(1, $run['rows']);
+        $this->assertSame([true, true, true, false], $run['shared'], 'A file two materials share must stay until the last of them is deleted');
+        $this->assertSame([true, true, true, true, false], $run['named'], 'A text, a file address and a live comment keep a file, a deleted comment does not');
+        $this->assertSame([true, false, false, true, false], $run['mini'], 'The thumbnail and a file of a subfolder leave, a legacy name stays');
+        $this->assertSame([true, false, true], $run['like'], 'An underscore of a name matched another file as a wildcard');
+        $this->assertSame([true, true], $run['link'], 'A link took a local file of its name');
+        $this->assertSame([true, $this->getRuns()['delete']['sqlnode']], $run['absent'], 'A resource without a file on disk cost a statement or failed the delete');
+        $kept = ['text-eeeeeeeeee-2.png', 'html-ffffffffff-2.png', 'talk-gggggggggg-2.png', 'plain.png', 'link-jjjjjjjjjj-2.png', 'caXe-llllllllll-2.png'];
+        $this->assertSame($kept, $run['kept']);
+        $this->assertSame(['solo-mmmmmmmmmm-2.png'], $run['direct'], 'A path outside the folder, a thumbnail, an address or a missing file was touched');
+        $this->assertSame(0, $run['errors'], 'A removal was logged as failed');
+    }
+
+    # The removal of files runs after the write and never inside it: a failed removal cannot undo stored rows, and it is logged to the file log
+    #[Test]
+    public function theFilesLeaveAfterTheWriteIsStored(): void
+    {
+        $code = (string)file_get_contents(dirname(__DIR__, 2).'/core/classes/node/service.php');
+        foreach (['updateNode', 'deleteNode'] as $name) {
+            $body = $this->getMethod($code, $name);
+            $this->assertGreaterThan(strpos($body, '$this->setNodeWrite('), strrpos($body, '$this->deleteNodeFiles($type, $left);'), $name.'() removes files before its write');
+            $this->assertSame(1, substr_count($body, 'deleteNodeFiles('), $name);
+            $this->assertStringNotContainsString('deleteStoredFile', $body, $name.'() removes a file inside the transaction');
+        }
+        $body = $this->getMethod($code, 'deleteNodeFiles');
+        $this->assertStringContainsString('FileManager::checkFileName($src)', $body, 'A name the upload service did not give may be removed');
+        $this->assertStringContainsString('getUploadService()->deleteStoredFile(', $body);
+        $this->assertStringContainsString('Logger::addFile(\'error\'', $body, 'A failed removal is not logged');
+        $this->assertStringContainsString('catch (Throwable $err)', $body, 'A failed removal may break the save that is already stored');
+    }
+
+    # The body of one method of the writer, from its signature to the next method comment
+    private function getMethod(string $code, string $name): string
+    {
+        $from = strpos($code, 'function '.$name.'(');
+        $this->assertNotFalse($from, $name.'() is missing');
+        $till = strpos($code, "\n    # ", $from);
+        return substr($code, $from, ($till === false) ? null : $till - $from);
     }
 
     # Full sets: the limits of categories and relations by the sync batch and of resources by maxassets, the roles, the shapes and the kinds

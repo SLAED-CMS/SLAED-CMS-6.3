@@ -229,6 +229,8 @@ function configsave(): void {
     global $afile;
     $iswarn = !checkAdminPost('forum');
     $text = $iswarn ? _TOKENMISS : _SUCCSAVE;
+    $note = $iswarn ? '' : checkNumPost(['listnum' => [_FO_1, 1, 1000], 'pop' => [_FO_2, 1, 100000], 'letter' => [_COMLETTER, 0, 1000]], true);
+    if ($note !== '') [$iswarn, $text] = [true, $note];
     if (!$iswarn) {
         $cont = [
             'defis' => urlencode(getVar('post', 'defis', 'let', '>')),

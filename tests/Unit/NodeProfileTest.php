@@ -320,7 +320,7 @@ final class NodeProfileTest extends TestCase
         $site = array_values(array_diff_key($site, $jour));
         $this->assertCount(1, $site);
         $one = $site[0];
-        $this->assertSame(['Node: the installation could not finish a profile', 'jokes', 'import', 'Invalid node input: directory'],
+        $this->assertSame(['Node: the installation could not finish a profile', 'jokes', 'import', 'Invalid node input: files'],
             [$one['msg'], $one['name'], $one['step'], $one['path']]);
     }
 

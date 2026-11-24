@@ -368,6 +368,8 @@ function save(): void {
     global $afile;
     $warn = !checkAdminPost('comments');
     $text = $warn ? _TOKENMISS : _SUCCSAVE;
+    $note = $warn ? '' : checkNumPost(['reps' => [_COMMENTS_REPS, 1, 100], 'letter' => [_COMLETTER, 0, 1000], 'edit' => [_CEDITT, 0, 525600], 'send' => [_CSEND, 0, 86400]], true);
+    if ($note !== '') [$warn, $text] = [true, $note];
     if (!$warn) {
         $cont = [
             ...getPagerPost(),

@@ -62,6 +62,16 @@ final class RoutePageTest extends TestCase
         $this->assertSame([200, '~/members'], [$page['members:anna']['code'], $page['members:anna']['canon']]);
     }
 
+    # A module for users answers 403 to a guest with the way to sign in and to a member in words for one signed in, never 500; a module of a group names it and opens to its member
+    #[Test]
+    public function aClosedModuleDeniesAMemberInWords(): void
+    {
+        $shut = $this->getRun()['closed'];
+        $this->assertSame([[403, true, false, false], [403, false, true, false]], $shut['none'], 'A module without a page failed for a member, or a guest lost the way to sign in');
+        $want = [[403, true, false, true], [403, false, false, true], [200, false, false, false]];
+        $this->assertSame($want, $shut['club'], 'A module of a group did not name it, or shut its member out');
+    }
+
     # The name page-<key> and a path answer 404 for the home page, the page 404, a page of a slot, a page without a row and a page that is none, as a module past its head does
     #[Test]
     public function aPageWithoutAnAddressAnswers404(): void

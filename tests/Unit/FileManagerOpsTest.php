@@ -146,6 +146,38 @@ final class FileManagerOpsTest extends TestCase
         $this->assertSame('closed', $man->updateFileName('', 'root.txt')['error'], 'The root of the context was renamed');
     }
 
+    # In the upload area a new name keeps the extension of the file or takes one the flag type accepts for the folder it lands in; a rename into .php is refused there
+    #[Test]
+    public function aNewNameKeepsTheTypeRuleOfItsUploadFolder(): void
+    {
+        $asked = [];
+        $take = static function (string $dir, string $ext) use (&$asked): bool {
+            $asked[] = $dir.' '.$ext;
+            return str_starts_with($dir, 'files') && in_array($ext, ['txt', 'md'], true);
+        };
+        $man = new FileManager('uploads', self::$root, ['type' => $take]);
+        foreach (['note.php', 'note.PHP', 'note.txt.phtml', 'note', '.htaccess'] as $name) {
+            $this->assertSame('type', $man->updateFileName('files/note.txt', $name)['error'], 'A rename of an upload into '.$name.' left the rule of its folder');
+        }
+        $this->assertSame('type', $man->addFileCopy('files/note.txt', 'files/copy.php')['error'], 'A copy under a new name left the rule of its folder');
+        $this->assertSame('type', $man->updateFilePath('files/note.txt', 'files/keep/moved.php')['error'], 'A move under a new name left the rule of its folder');
+        $this->assertSame(['note.txt'], array_values(array_diff(scandir(self::$root.'/files') ?: [], ['.', '..', 'keep', 'full'])), 'A refused name changed the folder');
+        $this->assertSame("one\n", file_get_contents(self::$root.'/files/note.txt'), 'A refused name changed the file');
+        $this->assertContains('files php', $asked, 'The rule was not asked with the folder and the lowered extension of the new name');
+        $this->assertContains('files/keep php', $asked, 'A move asked the rule of another folder than the one it lands in');
+        $asked = [];
+        $this->assertTrue($man->updateFileName('files/note.txt', 'other.TXT')['ok'], 'A rename that keeps the extension was refused');
+        $this->assertSame([], $asked, 'A name that keeps its extension asked the rule');
+        $this->assertTrue($man->updateFileName('files/other.TXT', 'other.md')['ok'], 'A rename into an extension the folder accepts was refused');
+        $this->assertTrue($man->updateFilePath('files/other.md', 'templates/other.md')['ok'], 'A move that keeps the name was held to the rule of a new name');
+        $this->assertSame('type', $man->updateFileName('templates/other.md', 'other.txt')['error'], 'A folder the rule does not cover took a new extension');
+        $this->assertTrue($man->updateFileName('files/keep', 'keep.php')['ok'], 'A directory was held to the rule of files');
+        $bare = new FileManager('uploads', self::$root);
+        $this->assertSame('type', $bare->updateFileName('templates/other.md', 'other.txt')['error'], 'An upload context without the flag took a new extension');
+        $this->assertTrue($bare->updateFileName('templates/other.md', 'plain.md')['ok'], 'An upload context without the flag refused a name that keeps the extension');
+        $this->assertTrue($this->getManager()->updateFileName('templates/plain.md', 'plain.php')['ok'], 'The system area lost the rename into another extension');
+    }
+
     # A copy leaves the source where it stood and writes the second object; a directory is not copied at all, because that would be a walk of a tree the plan does not walk
     #[Test]
     public function aCopyLeavesTheSourceStanding(): void

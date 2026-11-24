@@ -279,8 +279,10 @@ function save(): void {
     global $afile;
     $iswarn = !checkAdminPost('search');
     $text = $iswarn ? _TOKENMISS : _SUCCSAVE;
+    $note = $iswarn ? '' : checkNumPost(['slet' => [_SEARCHLETMIN, 1, 50], 'slimit' => [_SEARCHLIMIT, 1, 100000]], true);
+    if ($note !== '') [$iswarn, $text] = [true, $note];
     if (!$iswarn) {
-        $able = array_column(array_filter(getSearchaudit(), fn(array $row): bool => $row['state'] !== 'bad'), 'mod');
+        $able =array_column(array_filter(getSearchaudit(), fn(array $row): bool => $row['state'] !== 'bad'), 'mod');
         $mods = array_values(array_intersect($able, getVar('post', 'search[]', 'var', [])));
         $picks = getVar('post', 'ntype[]', 'var', []);
         $parts = [];

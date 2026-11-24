@@ -211,7 +211,7 @@ final class NodeService {
     private function setTypeRoot(string $name): void {
         $dir = UPLOADS_DIR.'/'.getUploadFolder($name, true);
         if (is_link($dir) || (file_exists($dir) && !is_dir($dir))) throw $this->getInvalid('directory');
-        if (is_dir($dir) && $this->checkUserFiles($dir)) throw $this->getInvalid('directory');
+        if (is_dir($dir) && $this->checkUserFiles($dir)) throw $this->getInvalid('files');
         if (!is_dir($dir) && !mkdir($dir, 0755, true) && !is_dir($dir)) throw $this->getStorage('The directory of the type cannot be created');
     }
 
@@ -479,7 +479,7 @@ final class NodeService {
         return $this->getTypeResult($name);
     }
 
-    # Delete a type with no material, category or user file; its moderation right leaves every administrator, so a later type of that name inherits nothing
+    # Delete a type with no material, category or user file, then its empty folder; its moderation right leaves every administrator, so a later type inherits nothing
     public function deleteNodeType(string $name, int $version): void {
         $this->setTypeWrite($name, function (array $base, ?array $row) use ($name, $version): array {
             $this->checkTypeRow($row, $version, $base, $name);
@@ -487,7 +487,8 @@ final class NodeService {
             if ($this->getRowCount('SELECT COUNT(*) FROM '.PREFIX_DB.'_nodes WHERE tid = :id', ['id' => $id])) throw $this->getInvalid('nodes');
             if ($this->getRowCount('SELECT COUNT(*) FROM '.PREFIX_DB.'_categories WHERE modul = :name', ['name' => $name])) throw $this->getInvalid('categories');
             $dir = UPLOADS_DIR.'/'.getUploadFolder($name, true);
-            if (file_exists($dir) && (is_link($dir) || !is_dir($dir) || $this->checkUserFiles($dir))) throw $this->getInvalid('directory');
+            if (file_exists($dir) && (is_link($dir) || !is_dir($dir))) throw $this->getInvalid('directory');
+            if (is_dir($dir) && $this->checkUserFiles($dir)) throw $this->getInvalid('files');
             $key = 'node-'.$name;
             $rows = $this->getQueryRes('SELECT id, modules FROM '.PREFIX_DB.'_admins WHERE modules LIKE :key', ['key' => '%'.$key.'%'])->fetchAll(PDO::FETCH_ASSOC);
             foreach ($rows as $one) {
@@ -500,6 +501,20 @@ final class NodeService {
             if (!$this->route->deleteRoute('type', $id)) throw $this->getStorage('The paths of the type cannot be marked gone');
             return [$this->getTypePack($base, $name, null), ['kind' => 'delete', 'name' => $name, 'id' => $id, 'old' => $version, 'new' => 0]];
         });
+        $room = getUploadFolder($name, true);
+        if (is_dir(UPLOADS_DIR.'/'.$room) && !$this->deleteEmptyTree(new FileManager('uploads', UPLOADS_DIR), $room)) {
+            Logger::addFile('error', 'Node: the empty folder of a deleted type cannot be removed', ['path' => $room]);
+        }
+    }
+
+    # Remove a folder that holds nothing but empty folders, the deepest first, through the file layer and its locks; anything else inside leaves it standing
+    private function deleteEmptyTree(FileManager $area, string $rel): bool {
+        $full = UPLOADS_DIR.'/'.$rel;
+        if (is_link($full) || !is_dir($full)) return false;
+        foreach (scandir($full) ?: [] as $one) {
+            if ($one !== '.' && $one !== '..' && !$this->deleteEmptyTree($area, $rel.'/'.$one)) return false;
+        }
+        return $area->deleteFileEntry($rel)['ok'];
     }
 
     # Create a disabled type from a slaed.node export; cloning and a shipped profile both go through this one path, a given name replacing that of the file
@@ -1241,12 +1256,14 @@ final class NodeService {
         $files = function () use ($type, &$data, $old): void {
             $this->checkNodeFiles($type, $data, $old);
         };
-        return $this->setNodeWrite($type, $polls, $files, function () use ($type, $id, $version, $old, $input, &$data): Node {
+        $left = [];
+        $node = $this->setNodeWrite($type, $polls, $files, function () use ($type, $id, $version, $old, $input, &$data, &$left): Node {
             $now = $this->getTypeLock($type);
             $row = $this->checkNodeRefs($type, $data, $old->status, $now, $old, $id, true);
             if ($row === null) throw $this->getMissing('The material does not exist');
             if (intval($row['version']) !== $version) throw new NodeException('The expected material version is stale', NodeException::CONFLICT);
             $before = $this->getStoredNode($id, $type, true) ?? throw $this->getMissing('The material does not exist');
+            $left = array_map(fn(NodeAsset $v): string => $v->src, $before->assets);
             $sql = 'UPDATE '.PREFIX_DB.'_nodes SET cid = :cid, aname = :aname, title = :title, intro = :intro, body = :body, field = :field, poll = :poll, home = :home,'
                 .' comon = :comon, pinned = :pinned, published = :pub, expires = :exp, version = version + 1, updated = :now WHERE id = :id AND version = :ver';
             $this->getQueryRes($sql, ['cid' => $data['cid'], 'aname' => $data['aname'], 'title' => $data['title'], 'intro' => $data['intro'], 'body' => $data['body'],
@@ -1262,6 +1279,8 @@ final class NodeService {
             $path = $this->setPublishJob($type, $id, $before->uid, $before->status, $data['pub'], ($job === false) ? null : (string)$job, $live, $now, $data['title']);
             return ($path === null || $path === $after->path) ? $after : ($this->getStoredNode($id, $type, true) ?? $after);
         });
+        $this->deleteNodeFiles($type, $left);
+        return $node;
     }
 
     # Move a material to another state of the closed matrix at the expected version; asking for the current state succeeds without a write and keeps the version
@@ -1321,19 +1340,20 @@ final class NodeService {
         });
     }
 
-    # Delete a material physically with its sets and job; the resource rows lock right after the material and before Point, the order a report decision takes them in
+    # Delete a material physically with its sets, job and stored files; the resource rows lock right after the material and before Point, the order a report decision takes
     public function deleteNode(int $id, int $version, Comment $com): void {
         [$head, $type] = $this->getNodeHead($id);
         $point = $this->getPoint();
         if (intval($head['version']) !== $version) throw new NodeException('The expected material version is stale', NodeException::CONFLICT);
         $node = ($this->ext === null) ? null : ($this->getStoredNode($id, $type, true) ?? throw $this->getMissing('The material does not exist'));
-        $this->setNodeWrite($type, [], null, function () use ($type, $id, $version, $point, $com, $node): bool {
+        $left = [];
+        $this->setNodeWrite($type, [], null, function () use ($type, $id, $version, $point, $com, $node, &$left): bool {
             $this->getTypeLock($type);
             $sql = 'SELECT uid, version FROM '.PREFIX_DB.'_nodes WHERE id = :id AND tid = :tid FOR UPDATE';
             $row = $this->getQueryRes($sql, ['id' => $id, 'tid' => $type->id])->fetch(PDO::FETCH_ASSOC);
             if (!$row) throw $this->getMissing('The material does not exist');
             if (intval($row['version']) !== $version) throw new NodeException('The expected material version is stale', NodeException::CONFLICT);
-            $this->getQueryRes('SELECT id FROM '.PREFIX_DB.'_node_assets WHERE nid = :id ORDER BY id FOR UPDATE', ['id' => $id]);
+            $left = $this->getQueryRes('SELECT src FROM '.PREFIX_DB.'_node_assets WHERE nid = :id ORDER BY id FOR UPDATE', ['id' => $id])->fetchAll(PDO::FETCH_COLUMN);
             $uid = intval($row['uid']);
             if ($node !== null) $this->ext->deleteNodeData($node);
             if (!$com->deleteTarget($type->name, [$id], [$uid])) throw $this->getStorage('The comments of the material cannot be removed');
@@ -1350,6 +1370,7 @@ final class NodeService {
             $this->getQueryRes('DELETE FROM '.PREFIX_DB.'_nodes WHERE id = :id AND version = :ver', ['id' => $id, 'ver' => $version]);
             return true;
         });
+        $this->deleteNodeFiles($type, $left);
     }
 
     # Count one public view of a material by one atomic statement without a new version; the public read right is checked again
@@ -1490,6 +1511,36 @@ final class NodeService {
         $res = $this->getQueryRes($sql, ['tid' => $type->id]);
         while ($row = $this->db->getSqlRow($res)) if (!preg_match('#^https?://#i', $row['src'])) $out[] = ltrim(str_replace('\\', '/', $row['src']), '/');
         return array_values(array_unique($out));
+    }
+
+    # Remove from the folder of a type each listed file no resource, text or comment of the type names any more; only a name the upload service gave goes, a failure is logged
+    public function deleteNodeFiles(NodeType $type, array $list): void {
+        global $conf;
+        require_once BASE_DIR.'/core/classes/filemanager.php';
+        $room = getUploadFolder($type->name, true);
+        $notes = null;
+        $lock = FileManager::getPathLock(UPLOADS_DIR.'/'.$room);
+        try {
+            if ($lock === false) throw $this->getStorage('The directory lock of the type cannot be taken');
+            foreach (array_unique(array_filter($list, 'is_string')) as $src) {
+                if ($this->getSrcForm($src) !== 'file' || !FileManager::checkFileName($src) || !is_file(UPLOADS_DIR.'/'.$room.'/'.$src)) continue;
+                $like = '%'.strtr(basename($src), ['!' => '!!', '%' => '!%', '_' => '!_']);
+                $sql = 'SELECT COUNT(*) FROM '.PREFIX_DB.'_node_assets AS a INNER JOIN '.PREFIX_DB.'_nodes AS n ON n.id = a.nid'
+                    .' WHERE n.tid = :tid AND a.src LIKE :src ESCAPE \'!\'';
+                $used = $this->getRowCount($sql, ['tid' => $type->id, 'src' => $like]);
+                $sql = 'SELECT COUNT(*) FROM '.PREFIX_DB.'_nodes WHERE tid = :tid AND (intro LIKE :one ESCAPE \'!\' OR body LIKE :two ESCAPE \'!\')';
+                $used = $used ?: $this->getRowCount($sql, ['tid' => $type->id, 'one' => $like.'%', 'two' => $like.'%']);
+                if (!$used) $notes ??= implode("\n", (new Comment($this->db, new Parser(), $this->getPoint(), $conf))->getAttachTexts($type->name, 0, true));
+                if ($used || str_contains($notes, basename($src))) continue;
+                foreach ([$src, ltrim(dirname($src).'/thumb/'.basename($src), './')] as $one) {
+                    $gone = !is_file(UPLOADS_DIR.'/'.$room.'/'.$one) || getUploadService()->deleteStoredFile($room.'/'.$one);
+                    if (!$gone) Logger::addFile('error', 'Node: a file left without a row cannot be removed', ['path' => $room.'/'.$one]);
+                }
+            }
+        } catch (Throwable $err) {
+            Logger::addFile('error', 'Node: the files left without a row were not checked', ['type' => $type->name, 'error' => $err->getMessage()]);
+        }
+        if ($lock !== false) FileManager::deletePathLock($lock);
     }
 
     # Count one download start or external visit of a resource right before the response; the access is checked again and a role of another mode is refused

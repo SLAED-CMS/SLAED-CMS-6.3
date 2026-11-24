@@ -317,14 +317,16 @@ final class AdminGuardTest extends TestCase
         $this->assertStringNotContainsString('$val = Editor::isValidEditor', $option, 'An unknown editor is swapped for the default and stored');
     }
 
-    # The form of an administrator shows the stored name and an empty address: no loop of the form reuses the name, and no bare scheme blocks the URL field
+    # The form of an administrator shows the stored name and an empty address: no loop reuses the name, filterWebUrl() answers a bare scheme empty and escapes nothing
     #[Test]
     public function theAdministratorFormKeepsItsNameAndAddress(): void
     {
         $add = $this->getBody('admin/modules/admins.php', 'add');
         $this->assertStringNotContainsString('as $name =>', $add, 'A loop of the form overwrites the name of the administrator');
-        $this->assertStringContainsString("getVar('post', 'url', 'url', '')", $add, 'The add form fills the URL field with a bare scheme');
-        $this->assertStringContainsString("getVar('post', 'url', 'url', '')", $this->getBody('admin/modules/admins.php', 'save'), 'An empty address is stored as a bare scheme');
+        $save = $this->getBody('admin/modules/admins.php', 'save');
+        $this->assertStringContainsString("filterWebUrl(getVar('post', 'url'))", $add, 'The add form fills the URL field with a bare scheme');
+        $this->assertStringContainsString("mb_substr(filterWebUrl(getVar('post', 'url')), 0, 255, 'utf-8')", $save, 'An empty address is stored as a bare scheme');
+        $this->assertStringNotContainsString("'url', 'url'", $add.$save, 'The address of an administrator is read escaped');
     }
 
     # The edit of a category that is gone returns to the list with a warning: its empty row used to reach a typed helper and answer 500
@@ -425,17 +427,22 @@ final class AdminGuardTest extends TestCase
         $this->assertSame(2, substr_count($this->getFile('core/security.php'), "_BANN_INFO.' '._BANN_TERM"), 'The ban text puts a full stop after its exclamation mark');
     }
 
-    # The url field of a user site starts empty and shows a stored bare scheme as empty; any other stored value stays as stored, never escaped twice
+    # The url field of a user site starts empty and shows a stored bare scheme as empty; the address is stored plain, so neither form reads it through the escaping type url
     #[Test]
     public function theUserFormShowsABareSchemeAsEmpty(): void
     {
         $add = $this->getBody('modules/account/admin/index.php', 'add');
-        $this->assertStringContainsString("getVar('post', 'site', 'url', '')", $add, 'A new user starts with a bare scheme in the site field');
+        $this->assertStringContainsString('$site = filterWebUrl(getVar(\'post\', \'site\'));', $add, 'A returned form shows the address in another form than the save stores');
         $this->assertStringContainsString("\$site = preg_match('#^https?://\$#i', (string)\$site) ? '' : (string)\$site;", $add, 'The panel shows a stored bare scheme');
         $home = $this->getBody('modules/account/index.php', 'edithome');
         $this->assertStringContainsString("'value_attr' => preg_match('#^https?://\$#i', (string)\$info['website']) ? '' : \$info['website'],", $home,
             'The cabinet shows a stored bare scheme');
-        $this->assertStringNotContainsString('filterWebUrl', $add.$home, 'A stored address passes filterText() a second time on its way to the form');
+        $this->assertStringNotContainsString("'site', 'url'", $add.$home, 'A form reads the address of a member escaped');
+        $site = "mb_substr(filterWebUrl(getVar('post', 'site')), 0, 255, 'utf-8')";
+        $this->assertStringContainsString($site, $this->getBody('modules/account/admin/index.php', 'addsave'), 'The panel stores the address of a member escaped');
+        $this->assertStringContainsString($site, $this->getBody('modules/account/index.php', 'savehome'), 'The cabinet stores the address of a member escaped');
+        $this->assertStringContainsString("'website' => mb_substr(filterWebUrl(getVar('post', 'aurl')), 0, 255, 'utf-8')", $this->getBody('admin/index.php', 'addAdminAccount'),
+            'The account made with the first administrator stores its address escaped');
     }
 
     # The menu on the site serves an administrator alone: its script, its sections behind the token, its link into the panel only where its moderator may go

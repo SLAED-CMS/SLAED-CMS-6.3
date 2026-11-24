@@ -1592,10 +1592,10 @@ function savehome(): void {
         $checkn = htmlspecialchars(substr($user[1], 0, 25));
         [$id, $name, $pass] = $db->getSqlRow($db->getSqlQuery('SELECT id, name, password FROM '.PREFIX_DB.'_users WHERE id = :user_id', ['user_id' => $uid]));
         if ($id == $uid && $name == $checkn && hash_equals(getUserToken((string)$pass), (string)$user[2])) {
-            $site = filterCutText(getVar('post', 'site', 'url'), 255);
-            $occ = filterCutText(getVar('post', 'occ', 'text'), 100);
-            $from = filterCutText(getVar('post', 'from', 'text'), 100);
-            $inter = filterCutText(getVar('post', 'inter', 'text'), 150);
+            $site = mb_substr(filterWebUrl(getVar('post', 'site')), 0, 255, 'utf-8');
+            $occ = mb_substr(getVar('post', 'occ', 'title'), 0, 100, 'utf-8');
+            $from = mb_substr(getVar('post', 'from', 'title'), 0, 100, 'utf-8');
+            $inter = mb_substr(getVar('post', 'inter', 'title'), 0, 150, 'utf-8');
             $view = getVar('post', 'view', 'num');
             $blockon = getVar('post', 'blockon', 'num');
             $theme = getVar('post', 'theme', 'text');
@@ -1624,6 +1624,7 @@ function savehome(): void {
             $errn = (int)($_FILES['userfile']['error'] ?? UPLOAD_ERR_NO_FILE);
             $newa = '';
             $path = '';
+            $olda = (string)($db->getSqlRow($db->getSqlQuery('SELECT avatar FROM '.PREFIX_DB.'_users WHERE id = :id', ['id' => $uid]))['avatar'] ?? '');
             if ($avat) {
                 $newa = getAvatarPreset($avat);
                 if (!$newa) $stop[] = ['text' => _ERROR_FILE, 'sect' => 'avatar'];
@@ -1643,6 +1644,8 @@ function savehome(): void {
                     $stop[] = ['text' => _ERROR_UP, 'sect' => 'avatar'];
                     Logger::addFile('error', 'Avatar upload could not be removed after a failed profile write', ['path' => $path]);
                 }
+            } elseif ($newa !== '') {
+                deleteUserAvatar($olda);
             }
             setCookies('account', time() + (int)$conf['user_c_t'], [$uid, $name, getUserToken($pass), $blockon, $theme]);
             if ($stop) {
@@ -1664,10 +1667,12 @@ function setavatar(): void {
         exit;
     }
     $newa = getAvatarPreset(getVar('post', 'avatar', 'text'));
+    $olda = (string)($db->getSqlRow($db->getSqlQuery('SELECT avatar FROM '.PREFIX_DB.'_users WHERE id = :id', ['id' => (int)$user[0]]))['avatar'] ?? '');
     if ($newa === '' || !$db->getSqlQuery('UPDATE '.PREFIX_DB.'_users SET avatar = :avatar WHERE id = :id', ['avatar' => filterText($newa), 'id' => (int)$user[0]])) {
         header('HTTP/1.1 422 Unprocessable Content');
         exit;
     }
+    deleteUserAvatar($olda);
     echo $tpl->getHtmlFrag('image', ['src' => getUserAvatarUrl(['avatar' => $newa]), 'alt' => _AVATAR, 'title' => _AVATAR]);
     exit;
 }

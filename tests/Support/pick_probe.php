@@ -27,7 +27,8 @@ foreach (['logs', 'config'] as $dir) {
 define('PREFIX_DB', 'probe');
 define('LOGS_DIR', $pwork.'/logs');
 define('CONFIG_DIR', $pwork.'/config');
-foreach (['_TOKENMISS', '_SUCCDELETE', '_SUCCSTATUS', '_SUCCSAVE', '_ERROR', '_CERROR','_NLBUSY', '_BANN_INFO', '_REPLACE_BAR'] as $name) define($name, strtolower($name));
+foreach (['_TOKENMISS', '_SUCCDELETE', '_SUCCSTATUS', '_SUCCSAVE', '_ERROR', '_CERROR','_NLBUSY', '_BANN_INFO', '_REPLACE_BAR', '_HACK'] as $name) define($name, strtolower($name));
+define('_SEC_BANSELF', '_sec_banself %s');
 set_time_limit(20);
 $pdone = ['error' => '', 'data' => ['write' => [], 'call' => [], 'cfg' => []]];
 
@@ -175,7 +176,9 @@ try {
     setProbeLift($psite.'/core/security.php', 'filterVar', $pwork.'/lift_var.php');
     setProbeLift($psite.'/core/security.php', 'filterCutText', $pwork.'/lift_cut.php');
     setProbeLift($psite.'/core/helpers.php', 'setListPortion', $pwork.'/lift_portion.php');
-    foreach (['getIpNorm', 'getIpFamily', 'getIpCidr'] as $func) setProbeLift($psite.'/core/security.php', $func, $pwork.'/lift_'.strtolower($func).'.php');
+    foreach (['getIpNorm', 'getIpFamily', 'getIpCidr', 'getIpMatch', 'getIp', 'getBanList'] as $func) {
+        setProbeLift($psite.'/core/security.php', $func, $pwork.'/lift_'.strtolower($func).'.php');
+    }
     foreach ((array)($pcase['logs'] ?? []) as $one) file_put_contents(LOGS_DIR.'/'.$one.'.log', 'x');
     if (isset($pcase['config'])) file_put_contents(CONFIG_DIR.'/'.$pcase['config']['file'], '<?php return '.var_export($pcase['config']['data'], true).";\n");
     $db = new ProbeDb();
@@ -184,6 +187,7 @@ try {
     $admin = [1];
     $afile = 'admin';
     $conf = (array)($pcase['conf'] ?? []);
+    foreach ((array)($pcase['server'] ?? []) as $key => $val) $_SERVER[$key] = (string)$val;
     foreach ([...(array)($pcase['lift'] ?? []), $pcase['func']] as $i => $func) setProbeLift($psite.'/'.$pcase['file'], $func, $pwork.'/lift_'.$i.'.php');
     try {
         ($pcase['func'])();

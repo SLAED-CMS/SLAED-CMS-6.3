@@ -75,6 +75,13 @@ final class InputVarContractTest extends TestCase
         $this->assertSame([], $data['array_default_scalar_filter']);
     }
 
+    # A missing key under the default null stays null in every type, so a writer tells a field the form did not carry from a typed zero; the default '' still filters to 0
+    #[Test]
+    public function aMissingValueUnderTheDefaultNullStaysNull(): void
+    {
+        $this->assertSame([null, null, null, 1234, 0, 0], $this->getProbe()['absent'], 'A filter made a value of a field that was not sent, or the default \'\' lost its zero');
+    }
+
     # A scalar is read from $_POST and $_GET themselves, so a key the core writes there, as the resolution of a path does, reaches every reader
     #[Test]
     public function scalarKeysReadTheArraysTheCoreWrites(): void

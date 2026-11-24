@@ -421,7 +421,7 @@ function add(): void {
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         if (!checkAdminPost('node')) setNodeAdminFault(403, _TOKENMISS, 'add');
         $state = NodeStatus::tryFrom(getVar('post', 'status', 'num', 0)) ?? NodeStatus::Draft;
-        [$input, $vals, $bad] = getNodeFormPost($type, true, null);
+        [$input, $vals, $bad, $fresh] = getNodeFormPost($type, true, null);
         if ($bad) {
             $note = implode(' ', $bad);
             http_response_code(422);
@@ -435,6 +435,7 @@ function add(): void {
                 http_response_code(getNodeStatus($err));
             }
         }
+        $vals = deleteNodeUploads($type, $vals, $fresh);
     }
     setHead();
     echo getNodeAdminTabs('add', ['subtitle_html' => $pick])
@@ -459,7 +460,7 @@ function edit(): void {
         if (!checkAdminPost('node')) setNodeAdminFault(403, _TOKENMISS);
         $act = getVar('post', 'action', 'var', 'save');
         $sent = getVar('post', 'version', 'num', 0);
-        [$input, $vals, $bad] = getNodeFormPost($type, true, $node);
+        [$input, $vals, $bad, $fresh] = getNodeFormPost($type, true, $node);
         if ($act === 'keep') {
             $ver = $node->version;
         } elseif ($bad) {
@@ -482,6 +483,7 @@ function edit(): void {
                 }
             }
         }
+        if ($act !== 'keep') $vals = deleteNodeUploads($type, $vals, $fresh, $node);
     }
     setHead();
     $open = $clash ? $tpl->getHtmlFrag('link', ['href' => $afile.'.php?name=node&op=edit&id='.$node->id.'&type='.$type->name, 'title' => _NODE_CURRENT,
@@ -623,6 +625,7 @@ function getNodeTypeFault(NodeException $err, string $name): string {
     if ($err->getCode() === NodeException::INVALID) {
         $path = preg_match('/^Invalid (?:node|support|sync) input: (.+)$/D', $err->getMessage(), $hit) ? $hit[1] : '';
         if ($path === 'directory') return sprintf(_NODE_TGUARD, $label);
+        if ($path === 'files') return sprintf(_NODE_TFILES, $label);
         if ($path === 'remains') return sprintf(_NODE_BAD, $label).' '._NODE_REMHINT;
         return sprintf(_NODE_BAD, $label).(($path !== '') ? ' ('.$path.')' : '');
     }

@@ -108,6 +108,7 @@ define('_NODE_SYNCOK','Die Quelle hat sich nicht geändert.');
 define('_NODE_SYNCSKIP','Die Quelle wurde nicht geprüft: das Material wurde inzwischen geändert oder liegt im Papierkorb.');
 define('_NODE_TCREATED','Der Typ wurde deaktiviert angelegt. Prüfen Sie seine Einstellungen und schalten Sie ihn ein.');
 define('_NODE_TDELETED','Der Typ wurde gelöscht.');
+define('_NODE_TFILES','Im Upload-Verzeichnis des Typs %s liegen Dateien, deshalb wurde nichts ausgeführt. Löschen oder verschieben Sie sie im Bereich „Uploads“ und wiederholen Sie die Aktion.');
 define('_NODE_TGUARD','Der Typ %s wurde nicht eingeschaltet: der Webserver verweigert den direkten Zugriff auf sein Upload-Verzeichnis nicht oder das Verzeichnis ist nicht beschreibbar.');
 define('_NODE_TSAVED','Der Typ wurde gespeichert.');
 define('_NODE_TYPEOFF','Der Typ wurde ausgeschaltet.');

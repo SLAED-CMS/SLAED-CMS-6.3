@@ -191,6 +191,21 @@ already released. A run of 2026-10-31 at CPU 26–59% answered 0.30–0.37 s for
 compares with nothing here. The sums of closed months stay in `archive.json`, as the strip would read every file of the
 archive otherwise.
 
+The file browser of the panel answers a page of a directory, never the directory. Measured through the browser on the work
+stand, as the administrator, 2026-11-23, PHP 8.4 FastCGI, `name=uploads&dir=avatars` with 2 457 files, three loads each, the
+medians:
+
+| State | Answer of the server | Generation | Document | Load in the browser | Elements |
+|---|---|---|---|---|---|
+| the whole directory in one answer | 13.8 s | 13.2 s | 26.4 MB | 104.6 s | 215 559 |
+| a page of 50 rows | 1.0 s | 0.97 s | 0.69 MB | 1.3 s | 6 196 |
+
+Of the 13.2 s the queries took 0.01 s and the read of the directory about 2.4 s, two passes of full descriptors, one of
+the shell and one of the tree; the rest was the markup of 2 457 rows and tiles, each with its fan. A page reads the short
+descriptors once, about 0.6 s on that directory, and the full ones of its own rows alone. With `open_basedir` set a full
+descriptor costs many times more (6–7 s for that directory from the console), which is one more reason the list is not
+read whole.
+
 ### Security Request Checks
 
 `core/security.php` always starts a PHP session and runs blocker checks. Request
@@ -390,7 +405,9 @@ cache.
 SLAED renders its own `404`/`403`/`503` responses in PHP through `setError()`
 (and `500`, e.g. on a DB-connection failure): the correct HTTP status, a branded
 message page (logo, title, home link, search form), and `Cache-Control: no-store`
-so the error is not cached.
+so the error is not cached. A message page of `setExit()` that no caller gave a status is a refusal and
+answers `403`: the hack report, the warning, a ban, a denied address of the panel. The closed site keeps its `503`,
+`setError()` its own code, and the error detail of the debug mode answers `500`.
 
 If nginx has `fastcgi_intercept_errors on` (or an `error_page` on the PHP location
 that matches), nginx discards the PHP body and serves its own error page instead.
