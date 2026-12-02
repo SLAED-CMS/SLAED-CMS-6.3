@@ -1,5 +1,8 @@
 # SLAED CMS 8.0
 
+> **This repository is archived.** SLAED CMS 8.0.0 and every later version live in
+> [SLAED-CMS/SLAED](https://github.com/SLAED-CMS/SLAED). The history up to the tag `cut-8.0.0` stays here.
+
 [![PHP Version](https://img.shields.io/badge/PHP-8.4%2B-slateblue.svg)](https://www.php.net/)
 [![MariaDB](https://img.shields.io/badge/MariaDB-10.5.2%2B-1F305F.svg)](https://mariadb.org/)
 [![MySQL](https://img.shields.io/badge/MySQL-8.0.16%2B-00758F.svg)](https://www.mysql.com/)
