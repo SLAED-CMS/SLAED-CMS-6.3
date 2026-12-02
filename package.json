@@ -23,16 +23,16 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/SLAED-CMS/SLAED-CMS-6.3.git"
+    "url": "git+https://github.com/SLAED-CMS/SLAED.git"
   },
   "keywords": [],
   "author": "",
   "license": "MIT",
   "type": "commonjs",
   "bugs": {
-    "url": "https://github.com/SLAED-CMS/SLAED-CMS-6.3/issues"
+    "url": "https://github.com/SLAED-CMS/SLAED/issues"
   },
-  "homepage": "https://github.com/SLAED-CMS/SLAED-CMS-6.3#readme",
+  "homepage": "https://github.com/SLAED-CMS/SLAED#readme",
   "devDependencies": {
     "axe-core": "^4.14.1",
     "playwright": "^1.65.1",

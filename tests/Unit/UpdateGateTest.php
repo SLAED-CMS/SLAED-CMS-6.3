@@ -72,12 +72,12 @@ final class UpdateGateTest extends TestCase
     {
         $run = $this->getRun();
         $this->assertTrue($run['fail']['error'], 'The failed step named no refusal');
-        $this->assertSame(['6.2.0', '6.2.5'], $run['fail']['marks'], 'The version before the failed step is not marked or the failed one is');
+        $this->assertSame(['7.0.0', '7.0.5'], $run['fail']['marks'], 'The version before the failed step is not marked or the failed one is');
         $this->assertSame(1, $run['fail']['table'], 'The step before the failure did not run');
         $this->assertFalse($run['fail']['ran'], 'The PHP step of a failed version ran');
         $this->assertSame(503, $run['fail']['site'], 'A failed step opened the site');
         $this->assertSame([303, '/admin.php'], [$run['done']['code'], $run['done']['move']]);
-        $this->assertSame(['6.2.0', '6.2.5', '6.2.7', '8.0.0'], $run['done']['marks'], 'The code without a step file got no mark');
+        $this->assertSame(['7.0.0', '7.0.5', '7.0.7', '8.0.0'], $run['done']['marks'], 'The code without a step file got no mark');
         $this->assertTrue($run['done']['ran'], 'The PHP step did not run');
         $this->assertSame(1, $run['done']['rows'], 'The repaired SQL step did not run');
         $this->assertGreaterThan(0, $run['done']['backup'], 'No backup of the database was made before the steps');
@@ -119,7 +119,7 @@ final class UpdateGateTest extends TestCase
         $this->assertSame(303, $run['save']);
         $this->assertSame(['upcheck' => '0', 'channel' => 'beta', 'keepbak' => '1', 'upsite' => '0'], $run['check']);
         $this->assertSame(['fields' => '8.0.0', 'points' => '8.0.0', 'ratings' => '8.0.0'], $run['kept'], 'Saving the settings changed a mark of a data update');
-        $this->assertSame(['6.2.0', '6.2.5', '6.2.7', '8.0.0'], $run['steps'], 'Saving the settings lost the step marks');
+        $this->assertSame(['7.0.0', '7.0.5', '7.0.7', '8.0.0'], $run['steps'], 'Saving the settings lost the step marks');
         $this->assertSame('disabled', $run['job'], 'The daily job ran with the check switched off');
     }
 }

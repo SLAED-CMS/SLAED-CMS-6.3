@@ -1453,7 +1453,7 @@ function getPublicUrl(array|string $vars = []): string {
     return $base.'/'.(str_starts_with($path, HOME_PATH) ? substr($path, strlen(HOME_PATH)) : ltrim($path, '/'));
 }
 
-# One 301 to the address of a page of index.php that answers a GET or HEAD for every reason at once: path, query, num, page 1, scheme, host; url is a 6.2 target
+# One 301 to the address of a page of index.php that answers a GET or HEAD for every reason at once: path, query, num, page 1, scheme, host; url is a _node_legacy target
 function setSeoMove(array $seo = []): void {
     global $db, $conf;
     $way = strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));

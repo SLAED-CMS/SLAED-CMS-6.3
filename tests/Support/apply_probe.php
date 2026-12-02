@@ -559,13 +559,13 @@ function getProbeUnit(string $work): array {
     $steps = $work.'/steps';
     deleteProbeTree($steps);
     mkdir($steps, 0755, true);
-    foreach (['6.2.9.sql', '6.3.1.sql', '6.3.1.php', '6.3.2.sql', 'x.sql'] as $one) file_put_contents($steps.'/'.$one, '');
+    foreach (['8.0.9.sql', '8.1.1.sql', '8.1.1.php', '8.1.2.sql', 'x.sql'] as $one) file_put_contents($steps.'/'.$one, '');
     $plan = Update::getApplyPlan($work.'/package', 'panel', $work.'/pristine');
     $paths = array_column($plan['moves'], 'path');
     $space = Update::getApplySpace(1000, ['bsize' => 10, 'nsize' => 20], $work.'/pristine', '');
     return ['opcache' => ['off' => $ini(false, false, '/other')['ok'], 'check' => $ini(true, true, '/other')['ok'], 'reset' => $ini(true, false, '/srv/site')['ok'],
         'closed' => $ini(true, false, '/other')['ok']],
-        'steps' => array_keys(Update::getStepList('6.3.0', $steps, '6.3.1')), 'files' => Update::getStepList('6.3.0', $steps, '6.3.1')['6.3.1'] ?? [],
+        'steps' => array_keys(Update::getStepList('8.1.0', $steps, '8.1.1')), 'files' => Update::getStepList('8.1.0', $steps, '8.1.1')['8.1.1'] ?? [],
         'plan' => ['entry' => array_column($plan['moves'], 'path', 'src')['public/admin.php'] ?? '', 'last' => end($paths) ?: '', 'tail' => array_slice($paths, -4),
             'drops' => $plan['drops'], 'rescue' => in_array('core/rescue.php', $paths, true), 'site' => in_array('config/global.php', $paths, true), 'deny' => $plan['deny']],
         'space' => ['need' => $space['need'], 'same' => $space['same']]];

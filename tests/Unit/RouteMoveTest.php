@@ -32,7 +32,7 @@ final class RouteMoveTest extends TestCase
         return self::$probe;
     }
 
-    # Each reason alone lands on the current address in one absolute hop: a former path, case, a slash, the script, a query address of 8.0 or 6.2, num and page 1
+    # Each reason alone lands on the current address in one absolute hop: a former path, case, a slash, the script, a query address of a type or of a former module, num and page 1
     #[Test]
     public function eachReasonLandsInOneHop(): void
     {
@@ -74,7 +74,7 @@ final class RouteMoveTest extends TestCase
         $this->assertSame([0, 1, 1], $this->getRun()['views'], 'A redirect counted a view: [topic after the redirects, material after one view, topic after one view]');
     }
 
-    # The forced host and scheme join the other reasons in the same hop, a 6.2 address included; an endpoint keeps the early block and a refusal stays on its host
+    # The forced host and scheme join the other reasons in the same hop, an address of a former module included; an endpoint keeps the early block and a refusal stays on its host
     #[Test]
     public function theHostAndSchemeJoinTheHop(): void
     {

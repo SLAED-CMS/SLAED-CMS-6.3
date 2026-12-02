@@ -134,8 +134,8 @@ const CHROME_TOP = `
       </ul>
       <ul class="sl-d-pane">
         <li class="sl-d-info sl-d-version sl-font">Aктуальная версия</li>
-        <li class="sl-d-num sl-font">6.2</li>
-        <li class="sl-d-btns"><a class="sl-but" href="#" title="Скачать бесплатно актуальную версию системы">Скачать систему</a></li>
+        <li class="sl-d-num sl-font">8.0.0</li>
+        <li class="sl-d-btns"><a class="sl-but" href="#" title="Скачать"><i class="bi bi-download" aria-hidden="true"></i> <span>Скачать</span></a></li>
       </ul>
     </div>
   </header>
@@ -186,8 +186,8 @@ const CHROME_FOOT = `
       <div class="sl-font sl-demo-line-title">Хотите опробовать SLAED CMS в действии?</div>
       <ul class="sl-d-pane">
         <li class="sl-d-info sl-d-version sl-font">Aктуальная версия</li>
-        <li class="sl-d-num sl-font">6.2</li>
-        <li class="sl-d-btns"><a class="sl-but" href="#" title="Скачать бесплатно актуальную версию системы">Скачать систему</a></li>
+        <li class="sl-d-num sl-font">8.0.0</li>
+        <li class="sl-d-btns"><a class="sl-but" href="#" title="Скачать"><i class="bi bi-download" aria-hidden="true"></i> <span>Скачать</span></a></li>
       </ul>
     </div>
   </section>
@@ -208,9 +208,9 @@ const CHROME_FOOT = `
       <section class="sl-grid" aria-label="Форум">
         <p title="Форум" class="sl-font sl-f-title">Форум</p>
         <ul class="sl-list-item">
-          <li><a href="#" title="Пожелания к версии SLAED CMS 6.3">Пожелания к версии SLAED CMS 6.3</a></li>
-          <li><a href="#" title="Дата выхода новой версии SLAED CMS 6.3">Дата выхода новой версии SLAED CMS 6.3</a></li>
-          <li><a href="#" title="Тестируем релиз Pre-Alpha версии 6.3 Pro">Тестируем релиз Pre-Alpha версии 6.3 Pro</a></li>
+          <li><a href="#" title="Пожелания к версии SLAED CMS 8.0">Пожелания к версии SLAED CMS 8.0</a></li>
+          <li><a href="#" title="Дата выхода новой версии SLAED CMS 8.0">Дата выхода новой версии SLAED CMS 8.0</a></li>
+          <li><a href="#" title="Тестируем релиз Pre-Alpha версии 8.0">Тестируем релиз Pre-Alpha версии 8.0</a></li>
         </ul>
       </section>
       <section class="sl-grid" aria-label="Технологии">

@@ -63,7 +63,7 @@ final class UpdateApplyTest extends TestCase
     {
         $run = $this->getRun('unit');
         $this->assertSame(['off' => true, 'check' => true, 'reset' => true, 'closed' => false], $run['opcache']);
-        $this->assertSame(['6.3.1'], $run['steps']);
+        $this->assertSame(['8.1.1'], $run['steps']);
         $this->assertSame(['sql' => true, 'php' => true], $run['files']);
         $this->assertSame('public/panel.php', $run['plan']['entry'], 'The new panel entry does not take the name of the site');
         $this->assertSame('core/apply.php', $run['plan']['last'], 'The executor is not moved last');

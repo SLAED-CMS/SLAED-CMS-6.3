@@ -3900,10 +3900,10 @@ function getRouteEntry(string $work): array {
     return $out;
 }
 
-# The gate run: steps marked at 6.2.0 below the code, a super-administrator keeper, two step files and a broken one, a MyISAM table of another program in the base
+# The gate run: steps marked at 7.0.0 below the code, a super-administrator keeper, two step files and a broken one, a MyISAM table of another program in the base
 function addRouteGateConf(PDO $pdo, string $work): void {
     $data = is_file($work.'/config/update.php') ? require $work.'/config/update.php' : ['update' => []];
-    $data['update']['steps'] = ['6.2.0' => '2026-01-01 00:00:00'];
+    $data['update']['steps'] = ['7.0.0' => '2026-01-01 00:00:00'];
     setRouteFile($work.'/config/update.php', $data);
     $sec = require $work.'/config/security.php';
     $sec['security'] = array_replace($sec['security'], ['log' => '0', 'log_a' => '1']);
@@ -3911,9 +3911,9 @@ function addRouteGateConf(PDO $pdo, string $work): void {
     $pdo->exec('INSERT INTO '.RPREF.'_admins (id, name, email, password, super, smail, modules, ip) VALUES (6, \'keeper\', \'keeper@probe.test\', '
         .$pdo->quote(password_hash('keeper-pass-1', PASSWORD_BCRYPT)).', 1, 0, \'\', \'127.0.0.1\')');
     mkdir($work.'/update/step', 0777, true);
-    file_put_contents($work.'/update/step/6.2.5.sql', "CREATE TABLE {prefix}_probe_step (id INT NOT NULL PRIMARY KEY) ENGINE={engine};\n");
-    file_put_contents($work.'/update/step/6.2.7.sql', "INSERT INTO {prefix}_probe_nosuch (id) VALUES (1);\n");
-    file_put_contents($work.'/update/step/6.2.7.php', "<?php\nfile_put_contents(UPDATE_DIR.'/step.ran', 'ran');\nreturn true;\n");
+    file_put_contents($work.'/update/step/7.0.5.sql', "CREATE TABLE {prefix}_probe_step (id INT NOT NULL PRIMARY KEY) ENGINE={engine};\n");
+    file_put_contents($work.'/update/step/7.0.7.sql', "INSERT INTO {prefix}_probe_nosuch (id) VALUES (1);\n");
+    file_put_contents($work.'/update/step/7.0.7.php', "<?php\nfile_put_contents(UPDATE_DIR.'/step.ran', 'ran');\nreturn true;\n");
     $pdo->exec('CREATE TABLE gate_other (id INT NOT NULL PRIMARY KEY) ENGINE=MyISAM');
     if (is_file($work.'/config/local.php')) unlink($work.'/config/local.php');
 }
@@ -3944,7 +3944,7 @@ function getRouteGate(PDO $pdo, string $work): array {
     $token = getRouteToken($out['steps']['body'], 'steps');
     $out['fail'] = $look(getRouteReply('keeper', 'POST', 'admin.php', ['op' => 'steps', 'token' => $token])) + ['marks' => $marks(), 'table' => $table(),
         'ran' => is_file($work.'/update/step.ran'), 'site' => getRouteReply('', 'GET', '')['code']];
-    file_put_contents($work.'/update/step/6.2.7.sql', "INSERT INTO {prefix}_probe_step (id) VALUES (1);\n");
+    file_put_contents($work.'/update/step/7.0.7.sql', "INSERT INTO {prefix}_probe_step (id) VALUES (1);\n");
     if (!is_dir($work.'/cache')) mkdir($work.'/cache', 0777, true);
     file_put_contents($work.'/cache/probe-old.html', 'a page of the old code');
     $done = getRouteReply('keeper', 'POST', 'admin.php', ['op' => 'steps', 'token' => $token]);
@@ -4461,7 +4461,7 @@ function getRouteBuildData(): array {
     return $out;
 }
 
-# The registry of the move run is the one of the build run with a former path of the closed material 103 and of the pending 104, and the 6.2 address pages 9 of the alpha
+# The registry of the move run is the one of the build run with a former path of the closed material 103 and of the pending 104, and the _node_legacy row of pages 9 for the alpha
 function addRouteMoveConf(PDO $pdo, string $work): void {
     addRouteBuildConf($pdo, $work);
     $pre = RPREF.'_';

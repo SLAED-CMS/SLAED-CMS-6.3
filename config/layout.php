@@ -23,7 +23,7 @@ return [
                 0 => [
                     'icon' => 'github',
                     'title' => 'Мы в GitHub',
-                    'url' => 'https://github.com/SLAED-CMS/SLAED-CMS-6.3',
+                    'url' => 'https://github.com/SLAED-CMS/SLAED',
                 ],
                 1 => [
                     'icon' => 'youtube',

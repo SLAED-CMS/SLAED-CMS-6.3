@@ -35,7 +35,7 @@ const IPASS = 'Probe-secret-17';
 # The ten profiles in the order of their sort that stand for the modules of 6.2 an update carries
 const IPROFS = ['news', 'pages', 'faq', 'help', 'jokes', 'content', 'links', 'files', 'media', 'docs'];
 
-# Every shipped profile in the order of their sort, the ten of 6.2 first
+# Every shipped profile in the order of their sort, IPROFS first
 const ISHIP = [...IPROFS, 'album', 'portfolio', 'board', 'reviews', 'events', 'jobs'];
 
 # Remove one scratch tree

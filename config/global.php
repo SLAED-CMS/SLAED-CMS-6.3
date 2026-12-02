@@ -82,7 +82,7 @@ support@slaed.net',
 	"url": "[homeurl]",
 	"image": "[logo]",
 	"sameAs": [
-		"https://github.com/SLAED-CMS/SLAED-CMS-6.3",
+		"https://github.com/SLAED-CMS/SLAED",
 		"https://www.youtube.com/@SLAED-CMS",
 		"https://x.com/slaed_cms",
 		"https://vk.com/slaed_cms",

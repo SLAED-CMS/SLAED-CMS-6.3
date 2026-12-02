@@ -65,7 +65,7 @@ date_default_timezone_set($conf['gtime']);
 # Language on — init locale, load main language file, set cookie
 setLang();
 
-# A site with no config/db.php is not installed: its visitor goes to the installer, at an address without the public/ a project-level .htaccess rewrote in; a 6.2 db.php gets 503
+# No config/db.php: the visitor goes to the installer, at an address without the public/ a project-level .htaccess rewrote in; a db.php without a database name gets 503
 if (($conf['db']['name'] ?? '') === '') {
     if (defined('API_FILE') || is_file(CONFIG_DIR.'/db.php') || !is_file(PUBLIC_DIR.'/setup.php')) setGateClose(defined('API_FILE'));
     $sdir = rtrim(str_replace('\\', '/', dirname((string)($_SERVER['SCRIPT_NAME'] ?? '/'))), '/');

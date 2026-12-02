@@ -66,7 +66,7 @@ final class RouteParseTest extends TestCase
         $this->assertSame($want, $this->getRun()['grammar']);
     }
 
-    # The cut before the database: a 6.2 .html path, six segments, an empty segment and an encoded byte find no page; case, a trailing slash and /index.php/ still open it
+    # The cut before the database: an .html path, six segments, an empty segment and an encoded byte find no page; case, a trailing slash and /index.php/ still open it
     #[Test]
     public function theCutRefusesWhatNoAddressCanBe(): void
     {

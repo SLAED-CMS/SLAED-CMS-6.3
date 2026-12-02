@@ -132,7 +132,7 @@ final class ReleaseToolTest extends TestCase
         self::setFile('core/classes/update.php', preg_replace("#const RECOVERY = '[^']*'#", "const RECOVERY = '".$test['recovery']."'", $code));
         $files = ['public/sitemap.xml' => "<urlset/>\n", 'composer.json' => '{"require":{"php":">=8.4"}}', 'README.md' => "# Test\n", 'config/global.php' => "<?php\nreturn [];\n",
             'config/header.php' => "<?php\n", 'public/robots.txt' => "User-agent: *\n", 'public/index.php' => "<?php\n", 'public/update.php' => "<?php\n# one\n",
-            'storage/update/sql/table.sql' => "-- table\n", 'storage/update/sql/table_update6_3.sql' => "-- 6.3\n", 'core/system.php' => "<?php\n# one\n",
+            'storage/update/sql/table.sql' => "-- table\n", 'storage/update/sql/table_update6_3.sql' => "-- update\n", 'core/system.php' => "<?php\n# one\n",
             'modules/news/index.php' => "<?php\n# news\n", 'docs/a.md' => "# a\n", 'modules/master/api.php' => "<?php\n# master\n",
             'modules/changelog/index.php' => "<?php\n# changelog\n", 'public/templates/aurora/partials/changelog.html' => "<div></div>\n",
             'config/modules.php' => "<?php\nreturn [\n    'modules' => [\n        'admins' => [\n            'lang' => '_ADMINS',\n            'active' => '1',\n        ],\n"
@@ -150,7 +150,7 @@ final class ReleaseToolTest extends TestCase
         $run['firsthash'] = hash_file('sha256', $repo.'/storage/release/8.0.0/slaed-8.0.0.zip');
         $run['nogo'] = self::getTool('sign', array_merge(['8.0.0'], $key), "n\n");
         $run['sign'] = self::getTool('sign', array_merge(['8.0.0'], $key), "y\nslaed-test\n");
-        $run['signed'] = self::getSigned('8.0.0', self::getFileKeys($repo.'/tests/Fixtures/update/primary.key', $repo.'/tests/Fixtures/update/recovery.key'), '6.3.0');
+        $run['signed'] = self::getSigned('8.0.0', self::getFileKeys($repo.'/tests/Fixtures/update/primary.key', $repo.'/tests/Fixtures/update/recovery.key'), '7.0.0');
         $run['twice'] = self::getTool('sign', array_merge(['8.0.0'], $key), "y\nslaed-test\n");
         $run['badpass'] = self::getTool('sign', array_merge(['--refresh', '8.0.0'], $key), "y\nwrong-pass\n");
         $run['testkeys'] = self::getTool('release', ['publish', 'v8.0.0']);
@@ -219,8 +219,8 @@ final class ReleaseToolTest extends TestCase
         $run['noenv'] = self::getTool('release', ['publish', 'v8.0.2']);
         self::setFile('tools/.env', "SLAED_SFTP=nobody@example.invalid:22\nSLAED_SFTP_PATH=/none\n");
         $run['noorigin'] = self::getTool('release', ['publish', 'v8.0.2']);
-        self::setGit(['remote', 'add', 'origin', 'https://github.com/SLAED-CMS/SLAED-CMS-6.3.git']);
-        $run['oldorigin'] = self::getTool('release', ['publish', 'v8.0.2']);
+        self::setGit(['remote', 'add', 'origin', 'https://github.com/example/SLAED.git']);
+        $run['otherorigin'] = self::getTool('release', ['publish', 'v8.0.2']);
         self::setGit(['remote', 'remove', 'origin']);
         unlink($repo.'/tools/.env');
         $run['note'] = self::getTool('release', ['note', '--level', 'warn', '--ver', '<8.0.2', '--until', '2099-12-31'], "Обновитесь\n.\nPlease update\n.\n");
@@ -342,10 +342,10 @@ final class ReleaseToolTest extends TestCase
         }
         $this->assertSame(1, $run['noenv']['code']);
         $this->assertStringContainsString('SLAED_SFTP', $run['noenv']['out'], 'A sound release was refused before the SFTP settings: '.$run['noenv']['out']);
-        foreach (['noorigin' => 'without origin', 'oldorigin' => 'with origin on another repository'] as $name => $what) {
+        foreach (['noorigin' => 'without origin', 'otherorigin' => 'with origin on another repository'] as $name => $what) {
             $this->assertSame(1, $run[$name]['code'], 'publish went on '.$what);
             $this->assertStringContainsString('origin is not github.com/SLAED-CMS/SLAED,', $run[$name]['out'], 'publish refused '.$what.' for another reason: '.$run[$name]['out']);
-            $this->assertStringNotContainsString('SLAED-CMS-6.3', $run[$name]['out'], 'publish printed the address of origin');
+            $this->assertStringNotContainsString('example/SLAED', $run[$name]['out'], 'publish printed the address of origin');
         }
     }
 

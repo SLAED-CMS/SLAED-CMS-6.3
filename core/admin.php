@@ -439,7 +439,7 @@ function getBlockPlaces(): array {
     return $out;
 }
 
-# The values of which no page of the site answers: not a mark of getBlockWhich() and no place of getBlockPlaces(); a 6.x name that stays never shows its block
+# The values of which no page of the site answers: not a mark of getBlockWhich() and no place of getBlockPlaces(); such a value never shows its block
 function getBlockStray(array $where, array $places): array {
     return array_values(array_diff($where, ['', 'all', 'home', 'ihome', 'otricanie', 'infly', 'flyfix'], array_keys($places)));
 }

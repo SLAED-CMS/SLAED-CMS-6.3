@@ -80,7 +80,7 @@
   // С13 The owner's links of block id 2, the same five as in the panel (А6)
   const OWN = [
     ['/plugins/sxd/index.php', 'DB Backup - Sypex Dumper', 'database-down', 'var(--sl-primary)', true],
-    ['https://github.com/SLAED-CMS/SLAED-CMS-6.3', 'SLAED CMS на GitHub', 'github', 'var(--sl-accent)', false],
+    ['https://github.com/SLAED-CMS/SLAED', 'SLAED CMS на GitHub', 'github', 'var(--sl-accent)', false],
     ['https://pagespeed.web.dev/', 'PageSpeed Insights', 'speedometer', 'var(--sl-success)', false],
     ['https://search.google.com/search-console', 'Google Search Console', 'google', 'var(--sl-primary)', false],
     ['https://webmaster.yandex.ru/', 'Яндекс Вебмастер', 'bar-chart-line', 'var(--sl-warning)', false],

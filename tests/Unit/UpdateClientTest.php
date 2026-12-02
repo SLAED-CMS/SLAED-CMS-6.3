@@ -189,7 +189,7 @@ final class UpdateClientTest extends TestCase
     {
         $sid = Update::getSite('https://slaed.loc')['sid'];
         $notes = [self::getNote(), self::getNote(['id' => 1760000002, 'sid' => $sid, 'level' => 'danger']), self::getNote(['id' => 1760000003, 'sid' => str_repeat('a', 32)]),
-            self::getNote(['id' => 1760000004, 'ver' => '<6.0.0']), self::getNote(['id' => 1760000005, 'until' => time() - 60]),
+            self::getNote(['id' => 1760000004, 'ver' => '<7.0.0']), self::getNote(['id' => 1760000005, 'until' => time() - 60]),
             self::getNote(['id' => 1760000006], self::$rec['sec'])];
         $this->getCheck([], ['manifest' => null, 'keys' => [], 'notes' => $notes]);
         $this->assertSame([1760000002, 1760000000], array_column(Update::getNoteList(), 'id'), 'A note for another site, version or time or with a forged signature was kept');
@@ -223,10 +223,10 @@ final class UpdateClientTest extends TestCase
     public function theStepsWaitAfterTheMark(): void
     {
         mkdir(UPDATE_DIR.'/step', 0777, true);
-        foreach (['6.2.0.sql', '6.2.5.sql', '6.2.10.php', '6.2.10.sql', '8.0.1.sql', 'note.sql'] as $name) file_put_contents(UPDATE_DIR.'/step/'.$name, "SELECT 1;\n");
-        $this->assertSame(['6.2.5' => ['sql' => true, 'php' => false], '6.2.10' => ['sql' => true, 'php' => true], SL_VERSION => ['sql' => false, 'php' => false]],
-            Update::getStepList('6.2.0'));
-        $this->assertSame(['6.2.0', '6.2.5', '6.2.10', SL_VERSION], array_keys(Update::getStepList('')));
+        foreach (['7.0.0.sql', '7.0.5.sql', '7.0.10.php', '7.0.10.sql', '8.0.1.sql', 'note.sql'] as $name) file_put_contents(UPDATE_DIR.'/step/'.$name, "SELECT 1;\n");
+        $this->assertSame(['7.0.5' => ['sql' => true, 'php' => false], '7.0.10' => ['sql' => true, 'php' => true], SL_VERSION => ['sql' => false, 'php' => false]],
+            Update::getStepList('7.0.0'));
+        $this->assertSame(['7.0.0', '7.0.5', '7.0.10', SL_VERSION], array_keys(Update::getStepList('')));
         $this->assertSame([], Update::getStepList(SL_VERSION));
     }
 
@@ -239,8 +239,8 @@ final class UpdateClientTest extends TestCase
         $this->assertNull(getStepMark($dir));
         file_put_contents($dir.'/update.php', "<?php\nreturn ['update' => ['points' => '8.0.0']];\n");
         $this->assertSame('', getStepMark($dir));
-        file_put_contents($dir.'/update.php', "<?php\nreturn ['update' => ['steps' => ['6.9.0' => 'x', '6.10.0' => 'y', 'bad' => 'z']]];\n");
-        $this->assertSame('6.10.0', getStepMark($dir));
+        file_put_contents($dir.'/update.php', "<?php\nreturn ['update' => ['steps' => ['8.9.0' => 'x', '8.10.0' => 'y', 'bad' => 'z']]];\n");
+        $this->assertSame('8.10.0', getStepMark($dir));
         unlink($dir.'/update.php');
         rmdir($dir);
     }

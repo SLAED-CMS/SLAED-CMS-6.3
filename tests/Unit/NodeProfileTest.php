@@ -16,7 +16,7 @@ final class NodeProfileTest extends TestCase
 
     private const NAMES = ['album', 'board', 'content', 'docs', 'events', 'faq', 'files', 'help', 'jobs', 'jokes', 'links', 'media', 'news', 'pages', 'portfolio', 'reviews'];
 
-    # Every shipped profile in the order of its sort, the ten that stand for the modules of 6.2 first
+    # Every shipped profile in the order of its sort
     private const SORTED = ['news', 'pages', 'faq', 'help', 'jokes', 'content', 'links', 'files', 'media', 'docs', 'album', 'portfolio', 'board', 'reviews', 'events', 'jobs'];
 
     private static array $probe = [];

@@ -1132,7 +1132,7 @@
       + '<div class="sl-dock-grid">'
       + '<a href="../../plugins/sxd/index.php" target="_blank" rel="noopener noreferrer" title="Не работает: файла plugins/sxd/index.php нет на сервере"><span '
       + 'style="--sl-dock-c: var(--sl-primary)">' + DOCK_ICO('database-down') + '</span><span>DB Backup - Sypex Dumper</span><i class="sl-dock-dead" title="Нет файла"></i></a>'
-      + '<a href="https://github.com/SLAED-CMS/SLAED-CMS-6.3" target="_blank" rel="noopener noreferrer" title="SLAED CMS на GitHub"><span style="--sl-dock-c: var(--sl-accent)">'
+      + '<a href="https://github.com/SLAED-CMS/SLAED" target="_blank" rel="noopener noreferrer" title="SLAED CMS на GitHub"><span style="--sl-dock-c: var(--sl-accent)">'
       + DOCK_ICO('github') + '</span><span>SLAED CMS на GitHub</span></a>'
       + '<a href="https://pagespeed.web.dev/" target="_blank" rel="noopener noreferrer" title="PageSpeed Insights — проверка скорости сайта"><span style="--sl-dock-c: '
       + 'var(--sl-success)">' + DOCK_ICO('speedometer') + '</span><span>PageSpeed Insights</span></a>'
