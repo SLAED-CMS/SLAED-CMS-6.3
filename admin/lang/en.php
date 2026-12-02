@@ -1166,6 +1166,8 @@ define('_SETUP_BADPREFIX','The table prefix may hold only Latin letters, digits 
 define('_SETUP_BADPANEL','The panel file name may hold only Latin letters, digits, _ and -, may not be index, setup or update, and may name no other file of the site root than admin.php. Nothing was changed.');
 define('_SETUP_JOURNAL','An unfinished configuration operation of the site waits in storage/backup/config. Finish it on the restore screen of the configuration in the administration panel, then start the installer again. Nothing was changed.');
 define('_SETUP_INSTALLED','The site is already installed, so the installer stays shut. Delete setup.php from the server if it is still there.');
+define('_SETUP_GD','Pictures and thumbnails');
+define('_SETUP_CURL','Requests to other sites');
 define('_SHOWINMENU','Visible in Modules Block?');
 define('_ADMINLOGO','Admin panel logo installation');
 define('_ADMINLOGOP','Admin panel logo');

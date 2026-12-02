@@ -383,9 +383,9 @@ class FileManager {
         return ['rel' => ($base['rel'] === '') ? $name : $base['rel'].'/'.$name, 'full' => $base['full'].'/'.$name, 'dir' => $base['rel'], 'why' => ''];
     }
 
-    # Answers whether one segment is a plain file name: no separator, no drive or wrapper spelling, no walk of the tree and no trailing dot or space stored under a second name
+    # Answers whether one segment is a plain name of 100 characters within the 255 bytes of a disk name: no separator, drive, wrapper or walk, no trailing dot or space
     private static function checkPathName(string $name): bool {
-        if ($name === '' || $name === '.' || $name === '..' || strlen($name) > 100) return false;
+        if ($name === '' || $name === '.' || $name === '..' || mb_strlen($name) > 100 || strlen($name) > 255) return false;
         if (preg_match('#[\x00-\x1f\x7f/\\\\:*?"<>|]#', $name)) return false;
         return !str_ends_with($name, '.') && !str_ends_with($name, ' ');
     }

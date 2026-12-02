@@ -221,7 +221,7 @@ draft; `sign.php` sets all three at the moment it signs, and again on `--refresh
   `phpunit.xml`, `phpstan.neon`, `phpstan-bootstrap.php`, `phpstan-stubs.php`, `.php-cs-fixer.dist.php`,
   `.editorconfig`, `.gitmessage`, `.gitignore`, `.gitattributes` — and the documents `README.md`,
   `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`. The root keeps `LICENSE` (the MIT licence travels with every
-  copy), `.htaccess` and `nginx.conf.example`. `uploads/presentation/` of the module `presentation` and the GeoIP bases
+  copy), `INSTALL.md`, `INSTALL.ru.md`, `.htaccess` and `nginx.conf.example`. `uploads/presentation/` of the module `presentation` and the GeoIP bases
   of `storage/geoip/` ship; a delta carries a GeoIP base only when it changed. A path left out later is deleted from the
   sites by the next update, since the new list no longer names it.
 - **No word of a module the archive lacks.** `release.php build` cuts from `config/modules.php` of
@@ -284,7 +284,7 @@ force for this site `{id, body, sig}`; every `body` is the signed bytes in base6
 
 - **Which manifest.** The highest release in `beta` or `stable` above the version of the site, in its channel (a
   `stable` site takes `stable`, a `beta` site `beta` and `stable`), in its share and not below `min`. A site outside
-  the share gets the lowest one that fits. The share is `crc32(sid.'|'.version) % 100 < share`, so every release has
+  the share of a release gets the next lower one that fits, or none. The share is `crc32(sid.'|'.version) % 100 < share`, so every release has
   a first cohort of its own, not the same sites every time.
 - **`master/file?v=8.0.1&kind=full|delta`** serves the archive from `storage/update/master/8.0.1/` through
   `getFileStream()` in the cache mode `private`: resume, HEAD, ETag. A paused or unaccepted release answers 404. The
@@ -296,7 +296,7 @@ force for this site `{id, body, sig}`; every `body` is the signed bytes in base6
 
 **The panel.**
 - **Выпуски:** the list of `inbox/` -> "Принять" (both signatures and the SHA-256 of the archives, by the same code as
-  the client; move into `<version>/`) -> "В beta", "В stable", "Пауза", "Доля %". A pause shows who set it, the owner
+  the client; move into `<version>/`) -> "В beta", "В stable", "Пауза", "Доля выкатки". A pause shows who set it, the owner
   or the automatic pause with its figures. Accepting a version again (after `--refresh`) replaces the manifests and
   keeps the state.
 - **Сайты:** domain (when told), `sid`, version, channel, PHP, database, extensions, errors, first and last visit,
@@ -304,9 +304,9 @@ force for this site `{id, body, sig}`; every `body` is the signed bytes in base6
   carries the hint how to send this site a personal note.
 - **Статистика:** per day versions, channels, PHP, databases, the share without `sodium`/`zip`, errors per version
   (the signal to stop a rollout), failed installations per version and step.
-- **Оповещения:** accept from `inbox/notes/`, the notes in force, "Снять".
+- **Оповещения:** accept from `inbox/notes/`, the notes in force, "Деактивировать".
 - **Ключи:** fingerprints of the factory keys and of the keys in force, `kseq`, the statements; read only.
-- **Настройки:** the retention of silent sites (180 days) and of daily totals (730 days), the threshold of the
+- **Конфигурации:** the retention of silent sites (180 days) and of daily totals (730 days), the threshold of the
   automatic pause (5 %). `config/master.php` is written by the master only and is not in git. Saving the settings
   writes the two jobs into the scheduler.
 - **The journal** is the link of the header, not a tab: the entries of this module in `admin.log`, where
@@ -328,7 +328,7 @@ only as success. At 5 failures or more with a share above the threshold, the rel
 steps, and `admin.log` gets an entry. The job never lifts a pause; only the owner does. Both jobs are declared in
 `modules/master/scheduler.php` alone: the core collects the `scheduler.php` of the modules
 (`getSchedulerModuleJobs()`), runs a job while its module is active and answers "Отключено" while it is not
-(`addSchedulerModuleJob()`), and names no job of the master itself. Saving "Настройки" writes the two rows into the
+(`addSchedulerModuleJob()`), and names no job of the master itself. Saving "Конфигурации" writes the two rows into the
 scheduler of slaed.net; the shipped `config/scheduler.php` holds neither.
 
 ## The Client
@@ -344,18 +344,18 @@ scheduler of slaed.net; the shipped `config/scheduler.php` holds neither.
   picture of live installations; switched off, the master erases it with the next check.
 - **Error counts** are numbers only, counted at the check from the journals of `Logger` (channels PHP and database)
   since the last check; no text and no path ever leaves the site.
-- **The banner** on the start page of the panel and on "Обновления": "Доступна 8.0.1", red with the flag `security`.
+- **The banner** on the start page of the panel and on "Обновления": "Доступна версия SLAED CMS 8.0.1.", red with the flag `security`.
   Every word is a language constant; only the version and the flags come from the answer. The link to the release is
   built from the number by the fixed pattern `https://github.com/SLAED-CMS/SLAED/releases/tag/v<version>`.
 - **The page "Обновления"** (`admin/modules/update.php`) is a module of the core, like "Планировщик": always there,
-  never switched off. "Обзор" holds the version, the last check, the version found, the `sid` with "Скопировать" (the
+  never switched off. "Главная" holds the version, the last check, the version found, the `sid` with "Копировать" (the
   owner of a site names it to support) and the buttons "Искать обновления", "Скачать", "Загрузить архив", "Пробная
-  установка", "Установить", "Вернуть предыдущую версию", "Применить шаги базы", "Сверить файлы"; "Настройки"
+  установка", "Установить", "Вернуть предыдущую версию", "Применить шаги базы", "Сверить файлы"; "Конфигурации"
   the channel, the switch of the check with the list of what is sent and where, `keepbak`, the switch of the domain;
   the journal is the link of the header into `admin.log`.
 - **Settings** are `update.check` in `config/update.php`: `upcheck` (1), `channel` (`stable`), `keepbak` (1), `upsite`
   (1); `update.steps` holds the marks of executed database steps. The file is not shipped, so the merge never touches
-  it; `setup.php` writes it whole, beside the feature marks (`fields`, `points`, `ratings`, `node`) it already held.
+  it; `setup.php` writes it whole, together with the feature marks (`fields`, `points`, `ratings`, `node`).
 - **A pause withdraws the offer** from sites that already saw it: an answer without a manifest or with one below the
   version found resets the version found in `state.json`, and the banner goes out. The window "Загрузить архив"
   stands on the page only while a release is found, as the step after "Искать обновления"; the upload asks the master
@@ -369,7 +369,7 @@ scheduler of slaed.net; the shipped `config/scheduler.php` holds neither.
   the refusals of libsodium: S not below L, a non-canonical key, points of small order of the key and of R); it is
   loaded only when the extension is missing and answers "invalid" on 32-bit PHP. **Without `zip`** the content comes
   from the stream `phar://` of every entry; `PharData` needs `phar` and `zlib`. With neither `zip` nor that pair the
-  installation from the panel is closed and the page explains the manual path. "Обзор" names which path the site takes.
+  installation from the panel is closed and the page explains the manual path. "Главная" names which path the site takes.
 - **"Сверить файлы"** compares the hashes of the shipped files with `files.json` and lists PHP files in
   `admin`, `core`, `lang` and `public` that the list does not name (`Update::AUDIT`) — a detector of a break-in. The
   panel entry renamed by the installer (`$conf['security']['afile']`) is compared with the entry `public/admin.php`
@@ -409,7 +409,7 @@ An installation keeps what the site saved and brings what is new; at runtime not
   it, through the Closure form, as a step moves any stored data; the merge never does it.
 - **Languages and themes** are replaced whole, so the wording of a release reaches every site; edits of an
   administrator in these files are lost on update (the old files lie in the backup of the installation), and the
-  screens "Языки" and "Тема оформления" of "Файловый менеджер" warn about it (`_UPDATE_LANGS`, `_UPDATE_THEMES`). They never stop an
+  page "Редактор языков" and the tab "Тема" of "Файловый менеджер" warn about it (`_UPDATE_LANGS`, `_UPDATE_THEMES`). They never stop an
   installation (`Update::isSwapFile()`, `Update::THEMES`). A third-party theme that lacks a fragment a new core
   expects is the concern of its author.
 - **The manual path** (FTP) is the site owner's responsibility: a `config/` uploaded whole overwrites the settings of
@@ -546,8 +546,9 @@ each call `getSiteGate()` of `core/gate.php` first, right after the folder const
 the top level, so the new core that the executor loads on step 6 keeps its globals. While `apply.lock` lies:
 `rescue.now`, the field `rescue` of the form, `?rescue` or a started rollback with the right token -> the installed
 `core/rescue.php`, past the new executor, so a rollback works with a bad package; the field `apply` whose SHA-256 equals
-`token` of the lock and the copy `run/apply.php` with the hash `run` -> the executor; everything else and any `/api/` ->
-the static 503 of `public/error.html` with `Retry-After`, without the core. `$conf['close']` is not used: it needs the
+`token` of the lock and the copy `run/apply.php` with the hash `run` -> the executor; any `/api/` -> a 503 in
+the JSON envelope with the code `maintenance`, everything else -> the static 503 of `public/error.html`; both carry
+`Retry-After` and run without the core. `$conf['close']` is not used: it needs the
 core, and an administrator in `admin.php` over a mixed core would end in a fatal error or in mixed code. Without
 `apply.lock` the same gate, `checkSiteGate()`, closes the site while the code is newer than its steps. Both calls stay
 first in every entry of every version.
@@ -633,8 +634,8 @@ Before unpacking: a wrong signature of the manifest or of the archive; a release
 channel; a version not above the installed one; a `time` older than one already seen; a size or SHA-256 that differs; an
 archive above its signed size (the download stops). On unpacking, by its own reading of the central directory before
 the reader (`ZipArchive` or `PharData`) opens a single entry: an absolute path, `..`, a backslash, a drive letter, a
-symlink (by the Unix mode), encryption, ZIP64, a twin path that differs by case only, a path outside the shipped top
-folders (`Update::DIRS`), a path under `storage/update/client/` or `master/`, an unpacked size above the signed `usize`;
+symlink (by the Unix mode), encryption, ZIP64, a twin path that differs by case only, a path outside the top folders
+of `Update::DIRS`, a path under `storage/update/client/` or `master/`, an unpacked size above the signed `usize`;
 and on the way an entry that yields more bytes than its directory entry declares. The directory is read by `Update` for
 both readers because `PharData` cannot be checked by its names: it silently skips `../x` and `/x`, loses the mark of a
 symlink and throws in the middle of a walk on a backslash. Files get 0644, folders 0755.
@@ -709,7 +710,7 @@ on the host.
   people who download an archive by hand: "Загрузить архив" holds it against the signed manifest, and the manual path by
   FTP is the site owner's responsibility. Two-factor login on both is mandatory.
 - The external requests of a client go to `slaed.net` only, HTTPS only, without redirects, the answer limited in size
-  (`ApiHttp`). GitHub is for people: the release page and the manual download for "Загрузить архив".
+  (`Update::getRemoteLink()`, `Update::LIMIT`). GitHub is for people: the release page and the manual download for "Загрузить архив".
 - Panel actions pass `checkAdminPost()`; installation, rollback, pause and channel moves are written into `admin.log`.
 - A release with test factory keys is impossible: `release.php publish` refuses it.
 
@@ -747,8 +748,8 @@ a dump of an old `Backup`, and an old rescuer must roll back the `apply.lock` of
 - **Database steps never run under a full boot**, and the dump is the site's own tables only: on a shared host one
   database often holds several programs, and a foreign MyISAM table must neither be dumped nor block the site.
 - **The light mode of the manual path takes the portion dump of the site,** not the full dump of the job `dbbackup`: that
-  one took the whole database, a foreign MyISAM table left the site closed, and `dbbackup` cannot be changed from a
-  closed panel.
+  one takes the whole database, a foreign MyISAM table would leave the site closed, and `dbbackup` cannot be changed
+  from a closed panel.
 - **The rehearsal installs the previous release clean** and never takes the database of the stand, so it is
   self-sufficient on any machine and for a fork.
 - **The delivered `config/` carries no value of the stand:** no test ban in `config/security.php`, no row `master` in

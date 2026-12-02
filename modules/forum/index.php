@@ -1288,12 +1288,13 @@ function delete(int|string|null $id = null): void {
             }
             $kept = $made;
             if (!$recycle || $recycle == $catid) {
-                $act = $pid ? 'comment' : 'publish';
-                $rid = $uid ? $pnt->getEventId($act, 'forum.topic', ($pid ? 'post:' : 'topic:').$id, (int)$uid) : 0;
-                if ($rid === 0 && !$pid && $uid && ($rid = $pnt->getEventId('comment', 'forum.topic', 'post:'.$id, (int)$uid))) $act = 'comment';
-                $kept = $rid !== false && (!$rid || $pnt->addEvent($act, 'forum.topic', 'reverse:'.$rid, (int)$uid, ['rid' => $rid, 'mid' => (int)($pid ?: $id)]));
-                $res = (!$pid && $kept) ? $db->getSqlQuery('SELECT id, uid FROM '.PREFIX_DB.'_forum WHERE pid = :id AND uid > 0 ORDER BY id', ['id' => $id]) : false;
+                $res = $pid ? false : $db->getSqlQuery('SELECT id, uid FROM '.PREFIX_DB.'_forum WHERE pid = :id AND uid > 0 ORDER BY id', ['id' => $id]);
                 $replies = $res ? ($db->getSqlRows($res) ?: []) : [];
+                $kept = $pnt->setUserLocks([$uid, ...array_column($replies, 'uid')]);
+                $act = $pid ? 'comment' : 'publish';
+                $rid = ($kept && $uid) ? $pnt->getEventId($act, 'forum.topic', ($pid ? 'post:' : 'topic:').$id, (int)$uid) : 0;
+                if ($kept && $rid === 0 && !$pid && $uid && ($rid = $pnt->getEventId('comment', 'forum.topic', 'post:'.$id, (int)$uid))) $act = 'comment';
+                $kept = $kept && $rid !== false && (!$rid || $pnt->addEvent($act, 'forum.topic', 'reverse:'.$rid, (int)$uid, ['rid' => $rid, 'mid' => (int)($pid ?: $id)]));
                 foreach ($replies as [$rpid, $ruid]) {
                     if (!$kept) break;
                     $rrid = $pnt->getEventId('comment', 'forum.topic', 'post:'.$rpid, (int)$ruid);

@@ -32,11 +32,14 @@ NPM scripts currently present in `package.json`:
 - `npm run ui:gates`
 - `npm run ui:before`
 - `npm run ui:after`
+- `npm run ui:label`
 - `npm run ui:hooks`
+- `npm run perf:frame`
 
 The `ui:*` scripts are the theme gates; [TEMPLATES.md](TEMPLATES.md) carries the
 full table of what each one checks. `tools/hooks/pre-commit` runs the fast set
-on every commit that carries a file able to move a count.
+on every commit that carries a file able to move a count. `perf:frame` measures
+the cost of a frame, as [PERFORMANCE.md](PERFORMANCE.md) describes.
 
 It is enabled per machine, not per repository: `core.hooksPath` lives in
 `.git/config`, which a clone and a pull both leave behind. `npm install` sets it
@@ -251,12 +254,12 @@ The updater tests and what each holds are listed in `docs/UPDATE.md`, "Tests". A
 `tests/Fixtures/update/` through `UPDATE_KEYS`, which `tests/Support/test_keys.php` defines before the core.
 
 Contract tests (`CommentNotifyTest`, `CommentReadTest`, `CommentStateTest`, `CommentTargetTest`,
-`CommentThreadTest`, `CommentTrustBoundaryTest`, `CommentWriteTest`, `GeoipReaderTest`, `InputFilterTest`,
-`InputVarContractTest`, `ListPortionTest`, `StatsContractTest`) drive
+`CommentThreadTest`, `CommentTrustBoundaryTest`, `CommentWriteTest`, `FeedTest`, `FieldViewTest`, `ForumRightTest`,
+`GeoipReaderTest`, `InputFilterTest`, `InputVarContractTest`, `ListPortionTest`, `StatsContractTest`,
+`VotingViewTest`) drive
 production code through `tests/Support/contract_probe.php`, which boots the real
 core in an isolated CLI process per scenario. Prefer that route over copying an algorithm into a test:
-the previous replica-based `InputFilterTest` silently drifted away from the
-functions it claimed to cover.
+a replica drifts silently away from the functions it claims to cover.
 
 ### Validation
 Directory:
@@ -292,6 +295,6 @@ For focused code work:
    rendering, or live UI flows
 
 ## Notes
-- test names such as `ViewBridgeSmokeTest` are current repository filenames
-- the current runtime target is `Template`, not `View`
+- test names such as `ViewBridgeSmokeTest` are repository filenames
+- the runtime target is `Template`, not `View`
 - run only relevant checks, but never claim a check that was not run

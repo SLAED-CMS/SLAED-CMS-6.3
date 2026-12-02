@@ -97,9 +97,12 @@ once and read back on every later request. It is gated by the `cache` setting
 - **Never stored**: a rendering that varies per request. `[block=id]` and
   `[usephp]` set `$this->vary` while parsing and `filterContent()` skips the
   write, whatever the size of the source.
-- `storage/cache/data` also holds two smaller JSON caches that follow
-  the same retention: the category map (`core/system.php`) and the MX lookup
-  of the mail transport (`core/classes/mail.php`).
+- `storage/cache/data` also holds the smaller JSON caches of `Cache::getFile()`,
+  removed by the same sweep: the category paths (`catmap`) and the Node counts
+  (`nodecount`) of `core/system.php`, the read RSS channels (`rssview`), the MX
+  lookup of the mail transport (`maildns`), the keys of the OAuth providers
+  (`jwks`), the monitor figures (`monitor`), the changelog (`changelog`) and the
+  windows of the API rate limit (`core/classes/api/limit.php`).
 
 ### Template Runtime
 
@@ -239,8 +242,8 @@ Recommended direction:
 ### Outgoing Mail
 
 No outgoing message is sent inside the request that triggers it. There is one
-entry point, `$mailer->addQueue()` in `core/classes/mail.php`, reached from 27
-call sites in 17 files, and it does nothing but store a row in `{prefix}_mail`
+entry point, `$mailer->addQueue()` in `core/classes/mail.php`, and it does
+nothing but store a row in `{prefix}_mail`
 and answer whether the queue accepted it. No caller learns a delivery outcome
 synchronously.
 

@@ -14,6 +14,7 @@ final class RatingOwnersTest extends TestCase
 
     private const ADMIN = [
         '_RATINGS_GUESTS', '_RATINGS_NOMARK', '_RATINGS_BADDAYS', '_RATINGS_VOTES', '_RATINGS_ANNUL', '_RATINGS_REASON', '_RATINGS_DONE', '_RATINGS_ACTOR', '_RATINGS_TARGET',
+        '_RATINGS_SUM',
     ];
 
     # The root of the tree

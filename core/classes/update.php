@@ -46,8 +46,8 @@ final class Update {
     public const PRIMARY = 'dl34okN8JkKac4WkXacmNe/XtfH8GkZeXIFL0UAdW88=';
     public const RECOVERY = '7VQdwjJluNE5VwkbidK4gfZPLyTqS4iIGia6Nqk5+CA=';
 
-    # The folders a package may hold at its top; a file of the top level passes by its name alone
-    public const DIRS = ['admin', 'blocks', 'config', 'core', 'docs', 'lang', 'modules', 'public', 'storage', 'tests', 'tools', 'uploads'];
+    # The folders a package may hold at its top, those a release ships, so docs, tests and tools never travel; a file of the top level passes by its name alone
+    public const DIRS = ['admin', 'blocks', 'config', 'core', 'lang', 'modules', 'public', 'storage', 'uploads'];
 
     # The settings files setConfigFile() writes together in its Closure form only: the four Node shares and the layout, whose merge needs no type of Node
     private const SHARED = ['node', 'fields', 'uploads', 'ratings', 'layout'];

@@ -81,14 +81,15 @@ Password handling helpers present in the current runtime:
 
 Runtime logs are stored under `storage/logs/`.
 
-The repository also contains runtime-generated data under:
+The site writes runtime data under:
 
 - `storage/cache/`
 - `storage/captcha/`
 - `storage/counter/`
-- `storage/geoip/`
 - `storage/sitemap/`
 - `storage/backup/`
+
+The GeoIP bases ship in `storage/geoip/`.
 
 ### Access Control
 
@@ -119,7 +120,7 @@ Module availability and visibility are also influenced by runtime config and dat
 
 Review the active configuration files under `config/` and keep secrets out of public access.
 
-Relevant runtime files present in the repository include:
+Relevant settings files include (the installer writes `config/db.php`):
 
 - `config/db.php`
 - `config/global.php`

@@ -20,7 +20,7 @@ key of its rule:
 | `node.<name>` | a material of the registered Node type `<name>` | `_nodes.ratings`, `_nodes.score` | the author (`uid`) |
 
 `<name>` matches `[a-z][a-z0-9]{0,19}`. No scope is ever used as an SQL identifier or a path: the adapters map the
-three fixed scopes through a closed array, and `node.<name>` goes through `NodeQuery`/`NodeService` only.
+two fixed scopes through a closed array, and `node.<name>` goes through `NodeQuery`/`NodeService` only.
 
 ### Actors
 
@@ -59,7 +59,7 @@ that is physically gone answers `unavailable` and changes nothing.
 | Rule of the scope | Missing or invalid rule: the scope is blocked (`blocked`) and the reason is logged once per build. An exactly empty rule set blocks nothing and logs nothing: a scope without a rule is `unavailable`. |
 | `active = '0'` | The aggregate stays readable; every vote is `denied`. |
 | `guests = '0'` | A guest vote is `denied`. |
-| Own target | An account never votes on its own profile, its own forum topic or its own Node material. A guest is nobody's owner; `uid = 0` of a target never proves guest authorship. Products have no owner. |
+| Own target | An account never votes on its own profile, its own forum topic or its own Node material. A guest is nobody's owner; `uid = 0` of a target never proves guest authorship. |
 | Target not reachable | The read adapter answers `null`: `unavailable`, counters hidden. |
 | Target reachable but closed | The adapter answers `enabled = false` (Node: `features.rating` off, material not readable to the actor, or the extension refuses `rate`): `denied`, counters shown. |
 | Interval | See Periods: `interval` with the remaining seconds. |
@@ -105,7 +105,7 @@ non-zero aggregate but has no such row takes no vote (`storage`,
 logged). A voter has no `_rating_actors` row until the first accepted vote. `KEY target` serves the journal of one
 target, `KEY scope` the journal of one scope by cursor.
 
-The old table `_rating` belongs to polls only (`modul = 'voting'`); ratings never read or write it.
+The table `_rating` belongs to polls only (`modul = 'voting'`); ratings never read or write it.
 
 ### Write order and locks
 
@@ -153,7 +153,7 @@ contract, a negative total on annulment. `invalid`, `denied`, `conflict` and `in
 | `detail` | `'0'` or `'1'` | the live widget appears only on the detail view of the target | `'1'` |
 | `guests` | `'0'` or `'1'` | guests may vote | `'1'` |
 
-The shipped file carries `detail = '0'` for the three fixed scopes and `'1'` for the shipped Node types, all with
+The shipped file carries `detail = '0'` for the two fixed scopes and `'1'` for the shipped Node types, all with
 `active = '1'`, `period = '2592000'`, `guests = '1'`.
 
 The constructor converts each rule once. Truthy casts are not used: anything but these exact strings makes the rule
@@ -166,7 +166,7 @@ The rules take effect only behind the mark `update.ratings = '8.0.0'` in `config
 
 Writers of the area:
 
-- The admin screen writes the three fixed scopes through `setConfigFile()` in its Closure form, under the shared
+- The admin screen writes the two fixed scopes through `setConfigFile()` in its Closure form, under the shared
   configuration lock.
 - `node.<name>` belongs to its type. `NodeService` writes it with the type (`NodeTypeInput::$rating`, checked by
   the same four-key rules, expected type version); `NodeType::$rating` is the checked snapshot, not a second
@@ -272,7 +272,7 @@ renders the static aggregate. The widget and the rating sums of the profile read
 
 `POST index.php?go=1&op=getRatingView`, handled by `getRatingView()` in `core/system.php`.
 
-- Only `go` and `op` are in the address; nothing else is read from it, so an old link with query parameters is a
+- Only `go` and `op` are in the address; nothing else is read from it, so a link with query parameters is a
   wrong form.
 - The body carries `mod`, `id`, `rate`, `request`, `typ` and `token`. Each is checked on the raw value:
   `mod` the scope grammar, `id` `/^[1-9][0-9]{0,9}$/`, `rate` `/^[1-5]$/`, `request` `/^[a-f0-9]{32}$/`,
@@ -296,7 +296,7 @@ renders the static aggregate. The widget and the rating sums of the profile read
 | `storage` | 500 | alert `_RATINGS_FAIL` |
 
 A refusal is always its own status with a `warn` alert fragment, never a refreshed block that would hide it, so the
-answer reads without JavaScript. The six texts are defined in the six `lang/*.php` files.
+answer reads without JavaScript. The seven `_RATINGS_*` texts are defined in the six `lang/*.php` files.
 
 Client side (`plugins/system/slaed.js`, `setRatingVotes()`):
 
@@ -318,14 +318,14 @@ journal, docs.
 
 | Route | Method | Behaviour |
 |---|---|---|
-| `admin.php?name=ratings` | GET | Without the mark: the warning `_RATINGS_NOMARK`, no form. Otherwise one block per scope, the three fixed ones and every registered Node type, with the interval in days and three yes/no switches (`active` `_C_21`, `detail` `_C_22`, `guests` `_RATINGS_GUESTS`). |
+| `admin.php?name=ratings` | GET | Without the mark: the warning `_RATINGS_NOMARK`, no form. Otherwise one block per scope, the two fixed ones and every registered Node type, with the interval in days and three yes/no switches (`active` `_C_21`, `detail` `_C_22`, `guests` `_RATINGS_GUESTS`). |
 | `admin.php?name=ratings&op=save` | POST, token scope `ratings` | Days must be a canonical whole number from 0 to `intdiv(PHP_INT_MAX, 86400)`; otherwise `_RATINGS_BADDAYS` and nothing is written. The posted scope list must equal the current one, otherwise `_NODE_STALE`. The fixed scopes go through `setConfigFile()`; a changed Node rule goes through `updateNodeTypePart($name, 'rating', $rule, $version)` with the posted type version. |
 | `admin.php?name=ratings&op=votes` | GET | The journal through `getRatingList()`: filter by scope (`scope`) and target id (`mid`, only with a scope), newest first, the general rows of the panel (`pager.arows`) unless the administrator chose another number (`getListLimit()`), with the pager of the list canon. Columns: id, date, target, voter key, value, annulment state (date, admin id, reason). A row not annulled links to `&vote=<id>`, which shows the reason form above the list. Works without the mark. |
 | `admin.php?name=ratings&op=annul` | POST, token scope `ratings` | `deleteRating(vote, reason)`, then a redirect to the journal with `_RATINGS_DONE`, `_RATINGS_FORM`, `_RATINGS_GONE`, `_RATINGS_DENY` or `_RATINGS_FAIL`. |
 | `admin.php?name=ratings&op=info` | GET | The docs tab. |
 
 The admin texts `_RATINGS_GUESTS`, `_RATINGS_NOMARK`, `_RATINGS_BADDAYS`, `_RATINGS_VOTES`, `_RATINGS_ANNUL`,
-`_RATINGS_REASON`, `_RATINGS_DONE`, `_RATINGS_ACTOR` and `_RATINGS_TARGET` are defined in the six `admin/lang/*.php`
+`_RATINGS_REASON`, `_RATINGS_DONE`, `_RATINGS_ACTOR`, `_RATINGS_TARGET` and `_RATINGS_SUM` are defined in the six `admin/lang/*.php`
 files. Users have no operation to change or withdraw a vote, and the account admin has no mass reset of votes.
 
 ## Owner map

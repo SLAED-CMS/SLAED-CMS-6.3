@@ -29,9 +29,9 @@ Please read and follow our [Code of Conduct](CODE_OF_CONDUCT.md) before contribu
 ### Prerequisites
 
 - **PHP:** 8.4+ (`composer.json` declares `>=8.4`)
-- **Database:** PDO MySQL-compatible server (MySQL 8.0+ or MariaDB 10+)
+- **Database:** PDO MySQL-compatible server (MySQL 8.0.16+ or MariaDB 10.5.2+)
 - **Web Server:** Apache, Nginx, or IIS
-- **Extensions:** PDO, JSON, mbstring, GD and cURL are required; Fileinfo, Zip and Zlib are suggested and only sharpen upload validation
+- **Extensions:** PDO, JSON, mbstring, GD and cURL are required; Sodium, Fileinfo, Zip and Zlib are suggested: Sodium verifies an update signature faster than the pure-PHP fallback, Fileinfo, Zip and Zlib sharpen upload validation, and Zip and Zlib turn on the archives of their kind
 - **Tools:** Git, Composer, Node (for the browser and visual gates)
 
 ### Fork and Clone
@@ -55,21 +55,26 @@ installer fills in.
 
 ### 2. Writable Directories
 
-Typical writable directories:
+PHP has to create files and folders in `config/`, `storage/` and `uploads/`. Where PHP runs under another account than the
+one that owns the files, make that account the owner or open writing to its group:
 
 ```bash
-chmod -R 755 config/ storage/ uploads/
-chmod 666 config/*.php
+chown -R <php-account> config/ storage/ uploads/
+# or, with the account in the group of the folder
+chmod -R 775 config/ storage/ uploads/
 ```
+
+Where PHP runs under your own account, nothing has to change.
 
 ### 3. Installation
 
 Open `setup.php` in the browser and walk its seven stops. The run writes `config/db.php`, `config/global.php`,
-`config/security.php` and `config/update.php`, renames `admin.php` to the panel name you give, creates the first
+`config/security.php`, `config/layout.php`, `config/update.php` and `config/scheduler.php`, renames `admin.php` to the panel name you give, creates the first
 administrator with the Node types and deletes `setup.php` at the end. In a working copy, keep `admin` as the panel
 name and commit nothing the run changed: the deleted `setup.php` and the configuration files it rewrites
-(`global.php`, `security.php` and the Node package `node.php`, `fields.php`, `uploads.php`, `ratings.php`), which
-`git status` lists. A second installation needs `git checkout -- setup.php config/` and the removal of
+(`global.php`, `security.php`, `layout.php`, `scheduler.php` and the Node package `node.php`, `fields.php`,
+`uploads.php`, `ratings.php`), which `git status` lists. A second installation needs
+`git checkout -- public/setup.php config/` and the removal of
 `config/db.php` and `config/update.php`, which git ignores.
 
 ### 4. Configuration
@@ -79,19 +84,6 @@ Review the files in `config/` and adjust local settings as needed for your envir
 ---
 
 ## Coding Standards
-
-### Source of Truth
-
-Project rules live primarily in `.rules/`. When this document and `.rules/` overlap, follow `.rules/`.
-
-Primary rule files currently used by the repository:
-
-- `.rules/global.md`
-- `.rules/constants.md`
-- `.rules/architecture.md`
-- `.rules/git.md`
-- `.rules/report.md`
-- `.rules/theme.md`
 
 ### Core Principles
 
@@ -122,10 +114,10 @@ function setHead(array $seo = []): void {}
 function addHackReport(string $msg): void {}
 function isAdmin(bool $super = false): bool {}
 function checkSiteToken(string $tok = '', string $scope = 'ajax'): bool {}
-function filterText(string|array $message, int $type = 0): string {}
+function filterText(string $message, int $type = 0): string {}
 ```
 
-Additional enforced constraints from `.rules/global.md`:
+Additional constraints:
 
 - apply these naming rules to new code and to existing code that is explicitly
   being rewritten or refactored
@@ -197,7 +189,7 @@ $url = getVar('post', 'url', 'url', 'https://');
 $text = getVar('post', 'text', 'text', '');
 ```
 
-The type map in `getVar()` currently carries: `num`, `let`, `word`, `name`, `title`, `text`, `field`, `url`, `var`, `bool`, `time`, `date`, `raw`.
+The type map in `getVar()` carries `num`, `let`, `word`, `name`, `title`, `text`, `url`, `var`, `bool`, `time`, `date` and `raw`.
 
 ### Constants
 
@@ -256,29 +248,29 @@ Admin pages are handled by the admin runtime and do not use the frontend lifecyc
 
 ### Content Parsers and Editors
 
-- **Parsing:** Use `Parser::filterContent()` from `core/classes/parser.php` to render Markdown/BBCode to HTML.
+- **Parsing:** Use `Parser::filterContent()` from `core/classes/parser.php` to render Markdown and the SLAED tags to HTML.
 - **Editors:** When building forms, use `Editor::getContent()` for WYSIWYG textareas and `Editor::getCode()` for syntax highlighting fields. Do not manually output generic `<textarea>` tags with custom JS initializers.
 
 ---
 
 ## Template Runtime Guidance
 
-The active file-backed template runtime in the current repository is:
+The file-backed template runtime is:
 
 - `core/classes/template.php`
 
-No PHP file hardcodes a class attribute, an inline style or an HTML tag any more, and `php tools/ui-audit.php --markup` is the gate that keeps it that way — its limit is `0`, so the next one fails the run. The one named exception is `config/filetype.php`, whose attachment templates are edited by the administrator through the panel and are configuration that happens to be markup. Language files are out of scope as well: markup inside a translated sentence moves with the translation.
+No PHP file hardcodes a class attribute, an inline style or an HTML tag, and `php tools/ui-audit.php --markup` is the gate that keeps it that way — its limit is `0`, so the next one fails the run. The one named exception is `config/filetype.php`, whose attachment templates are edited by the administrator through the panel and are configuration that happens to be markup. Language files are out of scope as well: markup inside a translated sentence moves with the translation.
 
 For new template work:
 
-- Prefer the modern `Template` runtime.
+- Render through the `Template` runtime.
 - Use the shared `$tpl` runtime object when available.
 - Keep HTML in template files under `templates/*`.
-- Place reusable components in `partials/` (e.g., `partials/window-gallery.html`) to take advantage of shortname syntax (`{% component 'window-gallery' %}`).
+- Place a reusable component in `partials/<name>.html` and call it with `{% component '<name>' %}…{% endcomponent %}`.
 - A component may keep its CSS and JS beside the HTML file under the same name (`partials/<name>.css`, `partials/<name>.js`). `addAssetPath()` detects such a pair at compile time and adds the asset to the page, so registration stays colocated with the template. No shipped partial uses this today; it is available, not idiomatic.
 - Do not introduce new PHP-side rendering paths that bypass the active `Template` runtime unless the task explicitly requires it.
 
-Current modern runtime methods:
+Runtime methods:
 
 ```php
 $tpl->getHtmlPage('message', $data);
@@ -347,7 +339,7 @@ Keep commits focused and atomic where possible.
 
 ### Checklist
 
-- [ ] Code follows project rules in `.rules/`
+- [ ] Code follows the coding standards above
 - [ ] SQL uses prepared statements
 - [ ] User input is validated
 - [ ] New comments are written in English
@@ -383,7 +375,7 @@ Project configuration:
 
 ### Theme And Markup Gates
 
-A change under `templates/`, `core/`, `admin/`, `modules/`, `plugins/`, `tests/`, or to a `tools/ui-*` file, also has to pass the theme gates:
+A change under `public/templates/`, `core/`, `admin/`, `modules/`, `public/plugins/`, `tests/`, or to a `tools/ui-*` file, also has to pass the theme gates:
 
 ```bash
 npm run ui:gates

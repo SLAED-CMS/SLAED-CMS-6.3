@@ -112,9 +112,7 @@ or fragments.
 The core loads the active theme hook during bootstrap:
 
 ```php
-if (is_file(BASE_DIR.'/templates/'.$theme.'/index.php')) {
-    require_once BASE_DIR.'/templates/'.$theme.'/index.php';
-}
+if (is_file(PUBLIC_DIR.'/templates/'.$theme.'/index.php')) require_once PUBLIC_DIR.'/templates/'.$theme.'/index.php';
 ```
 
 Supported hook functions:
@@ -175,7 +173,7 @@ Purpose:
 - provide login screen helper text
 
 The bundled admin theme uses standard admin variables from `core/admin.php`:
-`getAdminLayoutVars()`, `getAdminTopMenu()`, and `getAdminLanguageLinks()`.
+`getAdminLayoutVars()` and `getAdminTopMenu()`.
 Custom admin themes can define this hook when they need to override or enrich
 those values.
 
@@ -328,8 +326,8 @@ Additional confirmed runtime behavior:
 - includes and components are validated against theme paths
 - the runtime can register companion CSS and JS assets for included partials and components
 
-## Current Migration Direction
-HTML has left PHP and `--markup` holds it at zero, so this is a rule to keep rather than a direction to travel.
+## Template Rule
+No HTML stands in PHP, and `--markup` holds that at zero.
 New template work should:
 - keep HTML out of PHP
 - pass plain data from PHP
@@ -345,9 +343,9 @@ Do not:
 
 PHP passes the rows of a list as an array, and the template walks them and writes the markup of every row. PHP does not
 glue a list out of calls of an atom and hand the string over under a `*_html` key. New and reworked code follows the
-standard; an old screen moves when its module is reworked, whole, never one call at a time.
+standard; a screen comes onto it when its module is reworked, whole, never one call at a time.
 
-What is moved:
+The screens that stand on it:
 
 - **The rows of a partial** — `partials/forum-teaser.html` of `aurora` takes its rows as an array from
   `setTemplateForum()` of the theme hook and walks them itself.
@@ -402,7 +400,7 @@ Current template-related tests include:
 Theme-local assets should live inside the theme.
 
 Recommended pattern:
-- `assets/css/base.css` and `assets/css/theme.css` — the two CSS files every theme package ships; `aurora` adds `assets/css/presentation.css`, the stylesheet of the one page of the presentation module, and `getThemeAssets()` lists every file of `assets/css/` in name order, so it sits between the two
+- `assets/css/base.css` and `assets/css/theme.css` — the two CSS files every theme package must ship (`getThemeFaults()`); both themes add `assets/css/dock.css`, `admin` adds `layout.css` and `phoenix.css`, `aurora` adds `assets/css/presentation.css`, the stylesheet of the one page of the presentation module, and `getThemeAssets()` lists every file of `assets/css/` in name order, so the added ones sit between the two
 - `assets/js/<name>.js` — theme-owned scripts; `admin` carries `admin-ui.js`, `aurora` ships none
 - a script one page needs stays out of the global `script_f` list: the module hands `script => ['src' => 'plugins/<name>/<name>.js', 'attr' => 'defer']` to its partial, which prints it through `fragments/head-script-src.html` — `plugins/presentation/presentation.js` is loaded this way, the captcha provider the same
 - `assets/vendor/<library>/...`
@@ -503,14 +501,14 @@ Only a row whose field has no labelable control of its own — a radio group, an
 - **A radio group carries the name, not its radios.** `getTplRadioGroup()` renders `fragments/block-content.html` with `is_radio_group`, which writes `role="group"` and `aria-labelledby`. The switch variant is a group too: two radios sharing one name still answer one question. A list of checkboxes is `fragments/check-list.html` in both themes and nothing else: the items are the data of `fragments/checkbox.html`, the group writes `role="group"` and the `aria-labelledby` of its row label, a row of a tree carries `--sl-d-depth`, an item with `main_name` adds the chip radio `data-sl-main`, "main" or "additional" on a checked row, that names the main one among the checked (the categories of a material, kept on a checked row by `setCategoryMain()` of `slaed.js`), and a full admin row lays it out in the columns of a radio group. No form offers a `<select multiple>`: a choice of several never asks for a modifier key.
 - **The hint is never part of the caption.** It sits in the label cell and outside the `<label>`, because a caption that swallowed it would read the explanation out as the name of the field and the description would then be announced twice.
 - **An editor is named server-side and moved by its driver.** `Editor::getContent()` settles the name once — `labelledby` when the row has a caption, `aria-label` when it has none — and hands both down. `plain` and `codemirror` write them onto the `<textarea>` of `editor-frame`, and the shell runtime copies the name onto the editable area of CodeMirror when it mounts; `toastui` and `ckeditor` write them onto the mount and their own JS moves them to the element that actually holds `role="textbox"`; **TinyMCE takes `aria-label` only**, because it puts its editable body in a second document and an IDREF does not cross that boundary. A code editor of `Editor::getCode()` is named by the `label` of its caller, or `_TEXT`.
-- **The read-only value row is not a form row.** `fragments/field-value.html` renders `.sl-value-row` / `.sl-value-label` / `.sl-value-text` in both themes, with a `<span>` caption that labels nothing and a `<div>` value, which may carry the paragraphs of a text area. `.sl-form-*` means the editable row and nothing else. The width token of the panel caption keeps the name `--sl-form-label-width`: that API block is frozen, and a theme copied from it reads a name this tree cannot reach to rename.
+- **The read-only value row is not a form row.** `fragments/field-value.html` renders `.sl-value-row` / `.sl-value-label` / `.sl-value-text` in both themes, with a `<span>` caption that labels nothing and a `<div>` value, which may carry the paragraphs of a text area. `.sl-form-*` means the editable row and nothing else. The width token of the panel caption keeps the name `--sl-form-label-width`, since a theme copied from the etalon reads that name and this tree cannot reach it to rename.
 - **A row folds on the box it stands in.** Both themes keep the viewport step at 900px and add a container step beside it: `.sl-div-grid` and `.sl-form` (and `.sl-oauth-form`) declare `container-name`, so a grid nested in another row's field cell, a composer in a narrow pane and an OAuth card in a `minmax(280px, 1fr)` column fold on their own width. The radio-group ladder moves with the row — both steps or neither, or a single-column row ends up holding a four-across group.
 - **The rows of one thing stand in a window.** `fragments/pane.html` (an additional field, a rule of "Замены", a scope of "Рейтинги", a feed of `rss`) puts its name in the head and its rows under it at the full width of the box, the caption left as in every form of the panel; the items of the side panel of the builder keep them stacked, as every nested grid. "Panel Window" holds the head, the fold and the chain.
-- **A caption stands at the top of its field.** `.sl-form-row` and `.sl-value-row` of the site and `.sl-div-item` of the panel align to `start`; the first line of a caption meets the line of a single field (on the site by a top padding of half the field height less one line, in the panel by a caption line as high as a control), so a text area, a list or a picture keeps its caption at its top. A baseline alignment was tried and refused: a text area and a picture have no baseline, and the caption fell to their foot
+- **A caption stands at the top of its field.** `.sl-form-row` and `.sl-value-row` of the site and `.sl-div-item` of the panel align to `start`; the first line of a caption meets the line of a single field (on the site by a top padding of half the field height less one line, in the panel by a caption line as high as a control), so a text area, a list or a picture keeps its caption at its top. A baseline alignment does not serve: a text area and a picture have no baseline, and the caption would fall to their foot
 - **A row of the panel is as tall as its field.** `.sl-div-item` carries no `min-height`: its inset is `--sl-space-3` (8 px) over the control and under it, in a window and outside one, so a field stands as far from the rule above it as from the one below
 - **Every chip that shows a value names it.** A size, a count, a date, a status or a module in a chip carries a `title` of an existing constant (`_SIZE`, `_NODE_DLOADS`, `_ALLMATERIALS`, `_COMMENTS`, `_VOTES`, `_DATE`, `_STATUS`, `_MODUL`, `_RATING`, `_CATEGORY`), so a hover says what the figure is; a chip that is a button with its own words needs none
 - **Every button bursts when pressed.** `setPressBurst()` of `slaed.js` gives each `.sl-but*` and `.sl-but-mini` the burst of the favourite star (`.sl-is-burst`: the ring, the pop of the icon, two spark sets), in both themes on the same tokens `--sl-fav-*` and `--sl-spark-shadow`; the star and the rating keep their own burst on the answer of the server, and `--sl-time-scale` 0 stills it
-- **Every button carries its icon.** `fragments/button.html` of both themes is a `<button>`, never an `<input>`, so a `bi` glyph stands before its words; without `icon_name` it takes the arrow of `is_back`, the turn of `reset_url` and the check of a confirming action otherwise. A caller names `icon_name` when the action means more than to confirm: send, add, delete, log in, upload. A pill a template writes itself, a link with a pill flag (`is_navi_button`, `is_navi_lower`, `is_account_button`, `is_button_blue`, `is_footer_button`) and the `acts` of `form-submit.html` carry their glyph the same way. A text a builder types in place stands in a `<span>` of its own beside the glyph, since typing replaces everything inside the element that carries `data-sl-text`
+- **Every button carries its icon.** `fragments/button.html` of both themes is a `<button>`, never an `<input>`, so a `bi` glyph stands before its words; without `icon_name` it takes the turn of `reset_url` and the check of a confirming action otherwise, and in `aurora` the arrow of `is_back` before them. A caller names `icon_name` when the action means more than to confirm: send, add, delete, log in, upload. A pill a template writes itself, a link with a pill flag (`is_navi_button`, `is_navi_lower`, `is_account_button`, `is_button_blue`, `is_footer_button`) and the `acts` of `form-submit.html` carry their glyph the same way. A text a builder types in place stands in a `<span>` of its own beside the glyph, since typing replaces everything inside the element that carries `data-sl-text`
 
 ## Editor Fragments
 
@@ -1026,7 +1024,7 @@ stays an alert.
 | `is_calm` | the empty place is the good state of a queue (the panel only) | — |
 | `is_small` | the place is a block, a column or a tab, not a page | — |
 | `is_pane` | nothing is picked in a column that has a frame of its own: the same face without its frame, in the middle of the column | — |
-| `title_text` | a title with a meaning of its own (`_NODE_NOTYPES`, `_NOCOMMENTS`, `_UPLOADS_EMPTY`) | `_ADM_CLEAN` calm, `_NONE_FOUND` found, `_NO_INFO` else |
+| `title_text` | a title with a meaning of its own (`_NODE_NOTYPES`, `_NOCOMMENTS`, `_EDITOR_EMPTY`) | `_ADM_CLEAN` calm, `_NONE_FOUND` found, `_NO_INFO` else |
 | `text` | one line under the title | none |
 | `icon_name` | a Bootstrap Icons name | `check2-circle` calm, `search` found, `inbox` else |
 | `act_url` | the button: the address without the filter for a found place, the form of a new entry for an empty one; its words and icon are `_FRESET` and `arrow-counterclockwise` found, `_ADD` and `plus-lg` else | none |
@@ -1162,12 +1160,12 @@ them is `tools/frame-cost.mjs`, `docs/PERFORMANCE.md`, "Frame Cost".
   `setPhxPlay()`), a line that reached its aim sleeps until the next step (`setPulse()`), and a picture that does not
   move is drawn once and kept (`setStill()`).
 - **A running dash has a layer of its own.** An SVG whose dashes run by `stroke-dashoffset` is drawn again every frame,
-  and with it everything its box covers on the same layer: the wires of the block scene take `will-change: transform`,
-  GPU 119 → 61 % on the system screen. A layer under a part that stands on a half pixel pulls that part onto a layer as
+  and with it everything its box covers on the same layer: the wires of the block scene take `will-change: transform`.
+  A layer under a part that stands on a half pixel pulls that part onto a layer as
   well, where it rasters apart, so the map of the presentation keeps its wires in the scene.
 - **An animation goes with its box.** A rule that takes a pseudo-element away by `content: none` sets `animation: none`
   beside it: an endless animation left declared there is restyled every frame though nothing is drawn (the head of a
-  cockpit, style 46 → 69 ms/s on the monitor).
+  cockpit).
 - **Nothing inherited per move.** A value written on every pointer move or frame is registered by `@property` with
   `inherits: false` and written on the element that reads it, never an inherited custom property on `body` or a scene:
   `--sl-d-pointer-x`, `--sl-d-pointer-y` of the pointer light, `--sl-d-gate-y`. A rule that reads such a value from its
@@ -1258,7 +1256,7 @@ leaves as the event `sl-series-pick` on `document`, with `detail.index`, `-1` fo
   from the times of the points, not their numbers: 30 points, so a window of 5 to 30 minutes.
 - **The strip of the archive is one line of the whole history.** A column is the unique visitors of an average day, not the
   sum of its month, which would understate a running month and February and already stands in the panel of the month. A
-  column is narrower than 24 px by the decision of 2026-10-29; WCAG 2.5.8 passes it as the arrows ‹ › and the list of
+  column is narrower than 24 px; WCAG 2.5.8 passes it as the arrows ‹ › and the list of
   months stand on the page as its equal means.
 - **The rhythm of "Хиты по часам" is a chart of the theme.** `plugins/presentation/presentation.js` stays with the site,
   so the panel does not depend on the module presentation.
@@ -1303,7 +1301,7 @@ is in `docs/NODE.md`, "List header", "Views of a list" and "Live list"; the keys
   and the view switch, shows "Наверх" and keeps the pills on one scrolled row; the lens appears through `@container`
   on the bar while the stuck bar is narrower than 900 px, since beside the sidebar the list column is that narrow on
   every screen. `sl-node-list` carries `overflow-anchor: none`: the stuck bar is lower than the free one, and anchoring
-  the list made the page jump back by the difference and flip the bar between its two states.
+  the list would make the page jump back by the difference and flip the bar between its two states.
 - **The hints share a look rather than a component.** `sl-node-hints` and `sl-node-hint` take the pointed and the chosen
   state of `sl-editor-hint-row`; no shared hint list stands in the tree.
 - **The page of the members stands on the same part.** `partials/users.html` of `aurora` is `#sl-node-list` too and
@@ -1317,8 +1315,7 @@ is in `docs/NODE.md`, "List header", "Views of a list" and "Live list"; the keys
 ## Segmented Switch
 
 Every row of cells with one chosen — the colour mode of the site header, the view of a Node list, the numbers of the
-pager — is one component, `sl-seg`, in the `theme.css` of both themes; the face it was drawn from is the stand
-`public/demo/assets/demo.css`.
+pager — is one component, `sl-seg`, in the `theme.css` of both themes.
 
 | Part | Is |
 |---|---|
@@ -1394,9 +1391,11 @@ for the swapped part:
 
 `getTplPagerView()` in `core/helpers.php` is the one renderer of both themes: a window of `$maxpg` numbers round the
 current page, the first and the last outside it, the dots where numbers are skipped. Callers reach it through
-`getTplPager()` (counts by a query or takes `count`) and `getPageNumbers()` (known counters); the private messages of
-the site and the panel, the Node lists of the site and the panel, the panel comments and the newsletter call it
-directly with a link builder of their own, the private messages with their htmx target. The window is never the caller's business: the site
+`getTplPager()` (counts by a query or takes `count`) and `getPageNumbers()` (known counters); the lists of the panel
+through `getTplAdminList()`, the file desk of the panel (`getAdminFileShell()`), the private messages of the site
+(`getPrivateMessagePane()` of `core/user.php`), the Node lists of the site (`setNodeList()`) and the members page
+(`users()` of `modules/users/index.php`) call it directly with a link builder of their own, the private messages
+with their htmx target. The window is never the caller's business: the site
 takes `getPageSpan($conf[<module>])`, the own `span` of the module or the general `pager.span` (8 shipped), the panel the
 general `pager.aspan` (10 shipped); `getTplPager()` and `getPageNumbers()` take the same when no span is passed. The rows
 of a site list come from `getPageRows($conf[<module>], $key = 'rows')`: the own number of the module, or the general
@@ -1413,7 +1412,7 @@ Both fragments are byte-identical in `templates/admin` and `templates/aurora`; o
 
 | Key | To | Carries |
 |---|---|---|
-| `is_cur` | `pager-link` | the current page, printed as `sl-is-active` with `aria-current="page"` |
+| `is_cur` | `pager-link` | the current page; the fragment reads no key for it and prints the number with neither `href` nor `query` as `sl-is-active` with `aria-current="page"` |
 | `is_far`, `is_near` | `pager-link` | a number more than one away from the current page, or its neighbour; never the first or the last. The fragment prints `sl-pager-far` and `sl-pager-near` |
 | `is_nav`, `rel`, `icon_name`, `key_name` | `pager-link` | an arrow: `rel="prev"` or `rel="next"`, its chevron, and `aria-keyshortcuts` with `ArrowLeft` or `ArrowRight` |
 | `is_dots` | `pager-link` | the muted cell `&hellip;` |
@@ -1559,7 +1558,7 @@ Every reader passes the raw column and its title, and every template takes the r
 - **Rows of choices are toolbars.** The presets, the forty icons and the swatch rows are `role="toolbar"` with
   `data-sl-roving`: one Tab stop on the chosen member, the arrows inside, up and down by a whole line, Home and End to
   the ends. `setRankView()` sets the stops when the form loads and after every change.
-- **Leaving asks.** A changed form asks `_GROUPS_LEAVE` through `setConfirmTask()` of `slaed.js` on a tab or «Отмена»,
+- **Leaving asks.** A changed form asks `_ADM_LEAVE`, the `data-sl-leave` of the form, through `setConfirmTask()` of `slaed.js` on a tab or «Отмена»,
   and through `beforeunload` otherwise; the save is not guarded. A form returned with an error opens changed.
 - **`save()` writes the joined string.** It reads `rank_icon`, `rank_lit`, `rank_total`, `rank_color` and `rank_sync`,
   clamps the counts, refuses an icon or colour `getRankData()` would refuse, a group colour that is no `#rrggbb`, and a
@@ -1729,7 +1728,7 @@ schemas of the cards, the swatches, the rings and the toolbar on the page.
 
 A new theme is made by copying an etalon and editing one file: `templates/<theme>/assets/css/base.css` — its `@font-face` and `:root` block, down to the `/* --- end tokens --- */` marker. Everything below the marker is reset and element styles.
 
-- **Two CSS files per theme.** `base.css` holds `@font-face`, the `:root` API block, the marker, then reset and element styles. `theme.css` holds components and no literal visual value.
+- **Two CSS files every theme must have.** `base.css` holds `@font-face`, the `:root` API block, the marker, then reset and element styles. `theme.css` holds components and no literal visual value. A theme may add sheets beside them — `dock.css` in both themes, `layout.css` and `phoenix.css` in `admin`, `presentation.css` in `aurora` — each listed under `themes.*.css` of `tools/ui-contract.php`.
 - **Themes are independent.** The engine has no inheritance. Rules two themes share stay duplicated on purpose.
 - **A token lives as long as it is read.** A token of `base.css` that lost its last reader is removed with that reader, and the count `dead` of the audit stays at zero. A rename crosses every file `places` of `tools/ui-contract.php` lists, in one commit.
 - **Canon is CSS, `fragments/` and `partials/`.** `layouts/` and `pages/` are outside it: the page shells of a panel and a site differ by nature.
@@ -1751,26 +1750,24 @@ absent belongs in `theme.css`, because `Editor::getThemeSkin()` delivers a skin
 only where an editor lives, and a rule left behind there is a component stripped
 on every other page.
 
-The file manager window is the worked example. Its rules moved from
-`templates/{aurora,admin}/assets/editors/toastui/skin.css` into
-`templates/{aurora,admin}/assets/css/theme.css`, values unchanged — a move, not a
-rewrite. Five of them do not start with the window root: `.sl-shot-side .sl-fm-props`
-and its four relatives dress the properties panel of the shot window, which
-`getWindowShot()` builds from `core/helpers.php` and which is already system-wide;
-they moved with the rest and kept their `.sl-shot-side` scope. `tools/ui-contract.php`
-names them and was updated with them.
+The file manager window is the worked example: its rules stand in
+`templates/{aurora,admin}/assets/css/theme.css`. Five of them do not start with the
+window root: `.sl-shot-side .sl-fm-props` and its four relatives dress the properties
+panel of the shot window, which `getWindowShot()` builds from `core/helpers.php` and
+which is system-wide; they keep the `.sl-shot-side` scope, and `tools/ui-contract.php`
+names them.
 
-What stayed in the skin is the vendor's own: toolbar, icons, mode switch,
+What stays in the skin is the vendor's own: toolbar, icons, mode switch,
 fullscreen, and `.sl-toastui-upload button` / `.sl-toastui-upload input`, which
 cure the fixed button height the vendor root imposes on the two dialogs mounted
-inside it. `sl-toastui-upload` therefore survives as a **second** class on the
+inside it. `sl-toastui-upload` therefore stays as a **second** class on the
 window, beside its own root.
 
-**The window could not simply be unscoped.** The administrative file browser in
+**The window is scoped under a root of its own.** The administrative file browser in
 `templates/admin/assets/css/theme.css` owns the same `sl-fm-*` names — it shares
 `sl-fm-split`, `sl-fm-drop`, `sl-fm-queue`, `sl-fm-queue-cap`, `sl-fm-empty`,
-`sl-fm-props` and `sl-fm-main`, the last a *button* class there. The window took a
-root of its own, `sl-fm-win`, and stays scoped under it. The eight `--sl-fm-*`
+`sl-fm-props` and `sl-fm-main`, the last a *button* class there — so the window
+stands under its root `sl-fm-win`. The eight `--sl-fm-*`
 tokens admin's `base.css` carries beyond aurora's twenty — `bar-width`,
 `edit-height`, `preview-height`, `search-width`, `sep-height`, `split-height`,
 `thumb-height`, `thumb-width` — belong to that browser and not to the window.
@@ -1862,15 +1859,15 @@ Forward, if the attribute is there it must be right: every `for` resolves to a l
 - **A masked element is invisible to the walk, so its colours are nobody's.** The mask list of `tools/ui-shots.json` keeps a shot still by hiding what moves, and the crawler sees the same hidden element: `time` is masked, and the registry holds no `time` pair on any page of the tree. The same goes for anything hidden when the page loads — a save bar that appears on the first keystroke is never sighted either. A component that falls in either hole has no measured contrast at all, and the only honest way to get one is to read the computed colours off the live element by hand and write the figure down.
 - Regenerate the registry in the same session as the manifest that feeds it. Comparing a registry against one taken under a different `mask`/`drop` list measures the difference between two runs, not a change.
 
-### What the audit of the panel left
+### What stays open in the panel
 
-The repeated audit of 2026-11-01 left these, each with its reason:
+These stand open, each with its reason:
 
 - **The strip of the archive**, `target-size`: "The Engine Of The Parts" above; the equal means were checked on the live page.
 - **`landmark-unique` on the builder:** axe compares the `main` of the panel with the `main` of the site inside the frame.
   They are two documents, and nothing needs changing.
 - **The theme `aurora` inside the frame of the builder**, contrast: `.sl-generates` 2.65 and
-  `.sl-builder-name` 2.75. This is the theme of the site, which no audit has covered.
+  `.sl-builder-name` 2.75. No audit covers this theme of the site.
 - **`color-contrast` incomplete:** axe gave up on 76 thousand nodes on gradients and overlays. Outside "Статистика",
   "Мониторинг" and the cockpit of the home, which were measured by pixels, nobody read them by hand. In those three only the
   note "на хост" of a tile and the mark "00" of the dial stay under the norm by that measure; both read on the shot, as the
@@ -1882,9 +1879,9 @@ The repeated audit of 2026-11-01 left these, each with its reason:
 
 ### Why the baseline is not committed
 
-A full-page pixel baseline cannot be stable on a stand whose own content moves. Measured: a `--check` against a committed set went red hours after capture on a tree whose frontend was byte-identical — `100% size changed` at `sm`, `md` and `lg` on the front page and the forum list, and 1.6% to 3.9% even at `xl`. The page height follows the content, and a mask cannot save a box whose height is what moves.
+A full-page pixel baseline cannot be stable on a stand whose own content moves. A `--check` against a committed set goes red within hours of capture on a tree whose frontend is byte-identical — `100% size changed` at `sm`, `md` and `lg` on the front page and the forum list, and 1.6% to 3.9% even at `xl`. The page height follows the content, and a mask cannot save a box whose height is what moves.
 
-So the reference is captured per change, minutes before the comparison, into a temp directory: that is what `ui:before` and `ui:after` do, and the two captures are close enough in time that drift stays under each state's measured noise floor. `/tools/ui-baseline/` is gitignored — the path still works for a local set, it simply never enters history again.
+So the reference is captured per change, minutes before the comparison, into a temp directory: that is what `ui:before` and `ui:after` do, and the two captures are close enough in time that drift stays under each state's measured noise floor. `/tools/ui-baseline/` is gitignored: the path holds a local set and never enters the repository.
 
-## Migration Source Of Truth
+## Source Of Truth
 For active repository template guidance and current runtime status, use this document (`docs/TEMPLATES.md`).

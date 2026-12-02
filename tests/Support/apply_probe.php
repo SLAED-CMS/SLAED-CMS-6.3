@@ -171,8 +171,8 @@ function setProbePristine(string $work, string $base): void {
     file_put_contents($pack.'/lang/en.php', "\n# the language of ".AVER."\n", FILE_APPEND);
     file_put_contents($pack.'/public/templates/aurora/assets/css/theme.css', "\n/* the theme of ".AVER." */\n", FILE_APPEND);
     file_put_contents($pack.'/core/probenew.php', "<?php\n# a file 8.0.1 adds\n");
-    mkdir($pack.'/tools/probe', 0755, true);
-    file_put_contents($pack.'/tools/probe/new.txt', "a folder 8.0.1 adds\n");
+    mkdir($pack.'/core/probe/deep', 0755, true);
+    file_put_contents($pack.'/core/probe/deep/new.txt', "a folder 8.0.1 adds\n");
     $data = require $pack.'/config/global.php';
     setProbeConf($pack.'/config/global.php', $data + ['probeopt' => 'added by 8.0.1']);
     mkdir($pack.'/storage/update/step', 0755, true);
@@ -381,7 +381,7 @@ function getProbeLook(): array {
     $site = $awork.'/site';
     $dir = $site.'/storage/update/client';
     return ['ver' => preg_match("#'SL_VERSION', '([0-9.]+)'#", (string)file_get_contents($site.'/core/version.php'), $hit) === 1 ? $hit[1] : '',
-        'new' => is_file($site.'/core/probenew.php'), 'folder' => is_file($site.'/tools/probe/new.txt'), 'gone' => !is_file($site.'/core/probegone.php'),
+        'new' => is_file($site.'/core/probenew.php'), 'folder' => is_file($site.'/core/probe/deep/new.txt'), 'gone' => !is_file($site.'/core/probegone.php'),
         'lang' => str_contains((string)file_get_contents($site.'/lang/en.php'), 'the language of '.AVER),
         'theme' => str_contains((string)file_get_contents($site.'/public/templates/aurora/assets/css/theme.css'), 'the theme of '.AVER),
         'third' => is_file($site.'/public/templates/probe3/index.html'), 'rescue' => str_contains((string)file_get_contents($site.'/core/rescue.php'), 'the rescuer of '.AVER),

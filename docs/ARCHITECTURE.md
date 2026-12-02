@@ -133,7 +133,6 @@ Frontend helper routing includes:
 | `rss` | RSS output |
 | `search` | OpenSearch output |
 | `xsl` | XSL output |
-| `asset` | generated asset output |
 | `captcha` | captcha provider endpoint |
 | `file` | a file of a closed owner, Node included, granted by `FileAccess` (`setFileRoute()`); every refusal is 404 |
 
@@ -205,9 +204,10 @@ Role:
   lamp of the cockpit on the home of the panel yellow (signal `setup`).
 
 Boot:
-- the installer is `public/setup.php`; every request defines `SETUP_FILE`, `BASE_DIR`, `PUBLIC_DIR`, `CONFIG_DIR`, `BACKUP_DIR` and
-  `LOGS_DIR`, reads `config/global.php` and `config/security.php`, loads
-  `core/admin.php` (`getSqlbatch()`, `getSqlinfo()`, `addNodeProfiles()`), starts
+- the installer is `public/setup.php`; every request defines `SETUP_FILE`, `BASE_DIR` and `PUBLIC_DIR`, passes the
+  gate of `core/gate.php` (`getSiteGate()`), defines `CONFIG_DIR`, `BACKUP_DIR`, `CACHE_DIR`, `LOGS_DIR`,
+  `UPDATE_DIR` and `HOME_PATH`, reads `config/global.php` and `config/security.php`, loads `core/version.php`
+  and `core/admin.php` (`getSqlbatch()`, `getSqlinfo()`, `addNodeProfiles()`), starts
   the session, then defines `FUNC_FILE` and loads `filemanager`, `logger`, `pdo`,
   `template`, `lang/<code>.php` and `admin/lang/<code>.php`
 - `core/system.php` is not loaded: a site without `config/db.php` cannot boot it.
@@ -244,7 +244,7 @@ State and CSRF:
 Stops, each its own request, seven on the road of the card:
 1. language: six tiles; the choice becomes the core cookie
    `{user_c}-language` in the administrator part
-2. server: PHP 8.4, mbstring, PDO MySQL, JSON, writable `config/`
+2. server: PHP 8.4, mbstring, PDO MySQL, JSON, GD, cURL, writable `config/`
    (with `db.php`, `global.php`, `security.php`, `update.php`), `storage/`,
    `uploads/`, and the protocol; a failed row keeps the stop. Zip and Zlib are
    optional: a missing one is a warning row that lets the stop pass
@@ -942,8 +942,8 @@ the proof and leaves with it. The row "Вид" (`_CAPTCHA_LOOK`,
   "Отправить") the widget stands at the first one, whichever was pressed.
 - `floatingPersist` keeps the widget on the screen while it proves. Without it
   the build hides the widget on any click outside it, and a click beside the
-  form, a second press or Enter during a long proof left a button that looked
-  dead. The form itself is not at risk: while it proves the build makes its
+  form, a second press or Enter during a long proof would leave a button that
+  looks dead. The form itself is not at risk: while it proves the build makes its
   checkbox required, a second press sends nothing, and the one send carries the
   proof.
 - A proof that cannot start (the challenge request cut) leaves the widget
@@ -985,7 +985,7 @@ look in both themes and that the two fragments are one file.
 Cache runtime:
 - `core/classes/cache.php`
 
-`Cache::setBody()` writes through a temp file and a rename. The rename is retried five times in silence, as a reader
+`Cache::setBody()` writes through a temp file and a rename. The rename is tried up to five times, 20 ms apart, in silence, as a reader
 on Windows holds the target open, and only a write that failed every time is logged, once, in the file journal.
 
 Scheduler integration:
@@ -1004,8 +1004,8 @@ Server metrics:
   security counters; `admin/modules/monitor.php` keeps only its page, charts and
   template variables
 - `getMonitorSample()` is the one writer of `storage/logs/monitor.json`: called
-  with `$fresh`, it retakes a sample older than ten seconds under the non-blocking
-  lock `storage/cache/locks/scheduler/monitor-sample.lock`, and a request that does
+  with `$fresh`, it retakes a sample older than `getLiveEvery('panel')` (10 s by
+  default) under the non-blocking lock `storage/cache/locks/scheduler/monitor-sample.lock`, and a request that does
   not get the lock reads the file as it stands, so the OS probes (PowerShell on
   Windows) never run twice at once. The sample holds the CPU share and details,
   memory, disk, network and disk-io rates with their histories and the time of each
@@ -1015,9 +1015,9 @@ Server metrics:
   `getWindowsProbe()`, started by `proc_open()` and killed after ten seconds; a
   run that gave nothing writes no sample, so the old figures stay and age instead
   of turning into zeros
-- three readers share it: the cockpit poll (`getCockpitData()`) and the poll `op=live`
-  of the monitor page pass `$fresh`; the monitor page itself and the presentation
-  module only read. Every request carrying `X-SL-Poll` releases the session in
+- three callers pass `$fresh`: the cockpit (`getCockpitData()`), the poll `op=live` of
+  the monitor page and the job `monitor` (`addMonitorSample()`); the monitor page
+  itself only reads. Every request carrying `X-SL-Poll` releases the session in
   `core/security.php` right after the idle check, so no poll, the sampling one
   included, holds another request of the same visitor; a poll handler therefore
   never writes the session
@@ -1029,14 +1029,11 @@ Server metrics:
   The statistic page shows the average page per day and per hour; the strip of the
   cockpit is the average page of the running hour (`getLoadAverage()`), of the hour
   before while this one has none. JSON polls never reach `setHead()` and never count
-- the `monitor` scheduler job (`* * * * *`, priority 9, the lowest, so it never
-  takes a tick from `maildrain` or `newsletter`) calls `addMonitorSample()`, which
+- the `monitor` scheduler job (`* * * * *`, priority 9, after `newsletter` (1) and
+  `maildrain` (8), so it never takes a tick from them) calls `addMonitorSample()`, which
   takes the same sample so the history goes on while no panel polls, and fails when
-  the sample is older than a minute: a stuck or failing writer shows in its state
-- a public reader (`modules/presentation`) only calls `getMetricStore()` and treats a
-  missing store or a `sampled_at` older than five minutes as "no monitor": the
-  pseudo-cron ticks once per page view, so after a quiet spell the first visitor
-  sees the section without figures until the job runs again
+  the sample is older than `getLiveEvery('panel')` and a minute more: a stuck or
+  failing writer shows in its state
 - the tail of the security logs never reaches a public page; `getSecurityEventCount()`
   returns a number, `getSecurityEventHours()` stays admin-only
 
@@ -1076,7 +1073,9 @@ so no route reassembles a right from config:
 | `moderfiles` | config | 250 |
 | `userfiles` | config | 100 |
 | `guestfiles` | config | 0 — always |
-| `dir` | `uploads/<mod>` | `adirectory` |
+| `dir` | the address of `store` from `getUploadUrl()` | the same |
+| `store` | `getUploadFolder(<mod>)`, `node/<mod>` for a Node type | `adirectory` without `uploads/` |
+| `path` | `UPLOADS_DIR`, then `store` | the same |
 | `canlink` | true | false |
 | `ops` | all four | `editorFiles` only |
 
@@ -1387,8 +1386,8 @@ refused form (`docs/NODE.md`). `deleteUserAvatar()` in `core/system.php` removes
 the avatar a member replaced in the cabinet, swapped for a preset or left by
 the panel delete and the panel save, and the avatar of the member the first
 administrator replaces (`addAdminAccount()`), unless another row of `_users`
-carries the same name; a preset is a file of the theme and a picture of the old shared
-gallery has no managed name, so neither is ever removed. A removal that fails
+carries the same name; a preset is a file of the theme and a picture without a managed
+name was not given by the upload service, so neither is ever removed. A removal that fails
 is logged to `error_file.log` and the write stands. What is left for the
 filter: a file a text named with `[attach]`, an editor upload that was never
 saved, and the files of comments, posts and messages.
@@ -1432,9 +1431,9 @@ server may ignore, and the installation checks that it is.
 **The tree.** The document root is `public/`. It holds the entries
 `index.php`, `admin.php`, `setup.php` and, in this repository, `update.php`,
 then `.htaccess`, `favicon.ico`, `robots.txt`, `error.html`, the sitemap files,
-`templates/`, `plugins/` and `demo/`. Everything else stays at the
+`templates/`, `plugins/`, `phoenix/` and `demo/`. Everything else stays at the
 project level. Every entry defines `BASE_DIR` (the folder above its own) and
-`PUBLIC_DIR` (its own folder) — all but `admin.php` only when a test or a tool
+`PUBLIC_DIR` (its own folder) — only when a test or a tool
 has not defined them first — so the root may carry any name, `public_html/`
 included. A filesystem path into the
 public part reads `PUBLIC_DIR`, a path into the project `BASE_DIR` or one of the
@@ -1525,7 +1524,7 @@ through `addCompress()` into an archive `<name>_<date>.log.<zip|gz|bz2>`, or
 scan. Beside the
 journals `storage/logs/` holds only state as `.json` (`scheduler/<job>.json`,
 `scheduler/heartbeat.json`, `scheduler/trigger.json`, `scheduler/mailrate.json`, `monitor.json`,
-`filescan.json`); the locks
+`filescan.json`, `report_mail.json`); the locks
 live in `storage/cache/locks/`, which the cache sweeps never empty. The labels
 of the logs section come from one map in `admin/modules/logs.php`, and
 `JournalNameTest` holds the files, the channels and the map together.
@@ -1594,8 +1593,7 @@ the lines on and off. A line is `info`, its message `<scope> <op>`, with:
 The record keeps neither the values before and after a change nor the title of
 the object: both would need a call in every handler. Changes made outside the
 panel — the quick edit of the site, the connector under `/api/`, the jobs of
-the scheduler, `update.php`, `setup.php` — are not recorded here; the connector
-keeps its own audit table (the connector plan).
+the scheduler, `update.php`, `setup.php` — are not recorded here.
 
 **Logins.** Every login, by password or OAuth, of the site or the panel, is
 written by `addLoginLog()` alone: one row of `_login_log` always, and one event
@@ -1693,7 +1691,8 @@ the requests behind it. The help of the panel is `admin/info/panel/ru.md`, opene
 - **State that changes the first paint is a cookie.** `$conf['user_c'].'-<key>'` through `setCookies()`, written by op
   `option` of `admin/index.php` (`setAdminOption()`: POST with the token of scope `option`, 204, 400 for an unknown key
   or a bad value). The keys: `mode` (the colour mode), `still`, `rail`, `dock-off`, `dock-site-off` (`1` or no cookie),
-  `density`, `rows`, `pins` (up to eight section keys joined by `-`), and `editor`, which lands in `_admins.editor` and
+  `density`, `rows`, `pins` (up to eight section keys joined by `-`), `menu`
+  (the order of the sidebar sections the administrator dragged, keys joined by `-`), and `editor`, which lands in `_admins.editor` and
   the session instead of a cookie. `isThemeFlag($key)` of `core/system.php` reads a flag before the first byte, and the
   five layouts that open a document write `data-sl-still` on `<html>`, the panel layout also `data-sl-rail` and
   `data-sl-dock-off`; the script changes the attribute at once and does not wait for the answer. One sender,
@@ -1711,8 +1710,8 @@ the requests behind it. The help of the panel is `admin/info/panel/ru.md`, opene
   open, the fullest first — new accounts, comments waiting (super administrator only), the waiting materials of each
   Node type and the default support queue — as rows `key, mod, label, title, icon, href, num`. The bell, the block
   "Ждут внимания" (`getAdminInfo()`), the chips `sl-queue` of the menu and the cards and the queue of the floating menu
-  read it. The poll is `index.php?go=5&op=getAdminQueueData` with the token, once a
-  minute for every administrator, answering `{left, rows}`.
+  read it. The poll is `index.php?go=5&op=getAdminQueueData` with the token, every
+  `getLiveEvery('note')` (a minute by default) for every administrator, answering `{left, rows}`.
 - **A poll is no action.** The limit is the key `idle` of `config/security.php`; `getAdminIdle()` of
   `core/security.php` answers the lesser of it and `session.gc_maxlifetime`, never under a minute.
   `$_SESSION[$conf['admin_c'].'-time']` is renewed by every request of the panel (`admin.php` or `go=5`) that does not
@@ -1738,7 +1737,7 @@ the requests behind it. The help of the panel is `admin/info/panel/ru.md`, opene
   required are `composer.json` and the calls with no way round, recommended what turns a part off, and APCu is neither, as
   no code calls it.
 - **"Мониторинг" reads one sample.** `monitor()` and `live()` of `admin/modules/monitor.php` build the first paint and the
-  answer of `op=live` from `getMonitorView()`, the poll every 4 s; `getMonitorGround()` draws the other windows once. The
+  answer of `op=live` from `getMonitorView()`, the poll every `getLiveEvery('panel')`; `getMonitorGround()` draws the other windows once. The
   chart is the 30 points of `addHistory()` with their times (`sys_hist_time`), every `getLiveEvery('panel')` under a viewer and once a minute
   without one.
 - **The pulse is an honest rate apart from its beat.** The figure is the pages per minute of `getStatsToday()`, the

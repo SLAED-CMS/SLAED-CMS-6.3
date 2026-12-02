@@ -1166,6 +1166,8 @@ define('_SETUP_BADPREFIX','Das Tabellenpräfix darf nur lateinische Buchstaben, 
 define('_SETUP_BADPANEL','Der Dateiname des Panels darf nur lateinische Buchstaben, Ziffern, _ und - enthalten, nicht index, setup oder update lauten und keine andere Datei im Stammverzeichnis als admin.php benennen. Nichts wurde geändert.');
 define('_SETUP_JOURNAL','In storage/backup/config wartet ein unvollendeter Konfigurationsvorgang der Website. Schließen Sie ihn auf der Wiederherstellungsseite der Konfiguration im Administrationspanel ab und starten Sie den Installer erneut. Nichts wurde geändert.');
 define('_SETUP_INSTALLED','Die Website ist bereits installiert, der Installer bleibt geschlossen. Löschen Sie setup.php vom Server, falls die Datei noch dort ist.');
+define('_SETUP_GD','Bilder und Vorschaubilder');
+define('_SETUP_CURL','Anfragen an andere Websites');
 define('_SHOWINMENU','Im Modulblock sichtbar?');
 define('_ADMINLOGO','Installation des Admin-Panel-Logos');
 define('_ADMINLOGOP','Logo des Admin-Panels');

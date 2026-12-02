@@ -202,6 +202,7 @@ function checkSetupDone(array $state): bool {
 function getSetupChecks(): array {
     $list = [['PHP '.PHP_VERSION, sprintf(_SETUP_NEED, '8.4'), version_compare(PHP_VERSION, '8.4.0', '>=')]];
     $exts = ['mbstring' => ['mbstring', _SETUP_MBSTRING, true], 'pdo_mysql' => ['PDO MySQL', _SETUP_PDO, true], 'json' => ['JSON', _SETUP_JSON, true],
+        'gd' => ['GD', _SETUP_GD, true], 'curl' => ['cURL', _SETUP_CURL, true],
         'zip' => ['Zip', sprintf(_SETUP_PACK, 'ZIP'), false], 'zlib' => ['Zlib', sprintf(_SETUP_PACK, 'GZ'), false]];
     foreach ($exts as $ext => [$name, $note, $must]) {
         $has = extension_loaded($ext);

@@ -127,7 +127,7 @@ final class FileManagerOpsTest extends TestCase
         $this->assertFileExists(self::$root.'/index.php', 'The refused move took the source away anyway');
     }
 
-    # A rename keeps the object in its own directory: the new name is a name, and a name carrying a separator is refused instead of turning into a move
+    # A rename keeps the object in its own directory: the new name is a name of 100 characters at most, and one carrying a separator is refused instead of turning into a move
     #[Test]
     public function aRenameKeepsTheObjectInItsDirectory(): void
     {
@@ -144,6 +144,9 @@ final class FileManagerOpsTest extends TestCase
         $same = 'A rename to the name the object already carries answered something other than a taken name';
         $this->assertSame('exists', $man->updateFileName('files/renamed.txt', 'renamed.txt')['error'], $same);
         $this->assertSame('closed', $man->updateFileName('', 'root.txt')['error'], 'The root of the context was renamed');
+        $long = str_repeat('я', 96).'.txt';
+        $this->assertTrue($man->updateFileName('files/renamed.txt', $long)['ok'], 'A name of 100 Cyrillic characters was refused as a longer one');
+        $this->assertSame('name', $man->updateFileName('files/'.$long, 'я'.$long)['error'], 'A name of 101 characters was taken');
     }
 
     # In the upload area a new name keeps the extension of the file or takes one the flag type accepts for the folder it lands in; a rename into .php is refused there

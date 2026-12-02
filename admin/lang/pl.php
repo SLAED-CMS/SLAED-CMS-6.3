@@ -1166,6 +1166,8 @@ define('_SETUP_BADPREFIX','Prefiks tabel może zawierać tylko litery łaciński
 define('_SETUP_BADPANEL','Nazwa pliku panelu może zawierać tylko litery łacińskie, cyfry, _ i -, nie może brzmieć index, setup ani update i nie może wskazywać innego pliku w katalogu głównym niż admin.php. Nic nie zmieniono.');
 define('_SETUP_JOURNAL','W storage/backup/config czeka niedokończona operacja konfiguracji strony. Zakończ ją na ekranie przywracania konfiguracji w panelu administracyjnym, a następnie uruchom instalator ponownie. Nic nie zmieniono.');
 define('_SETUP_INSTALLED','Strona jest już zainstalowana, więc instalator pozostaje zamknięty. Usuń setup.php z serwera, jeśli nadal tam jest.');
+define('_SETUP_GD','Obrazy i miniatury');
+define('_SETUP_CURL','Zapytania do innych stron');
 define('_SHOWINMENU','Zrobić widoczny w bloku moduły?');
 define('_ADMINLOGO','Instalacja logo panelu administratora');
 define('_ADMINLOGOP','Logo panelu administratora');

@@ -1166,6 +1166,8 @@ define('_SETUP_BADPREFIX','Le préfixe des tables ne peut contenir que des lettr
 define('_SETUP_BADPANEL','Le nom du fichier du panneau ne peut contenir que des lettres latines, des chiffres, _ et -, ne peut pas être index, setup ou update et ne peut désigner aucun autre fichier de la racine du site que admin.php. Rien n\'a été modifié.');
 define('_SETUP_JOURNAL','Une opération de configuration inachevée du site attend dans storage/backup/config. Terminez-la sur l\'écran de restauration de la configuration dans le panneau d\'administration, puis relancez l\'installateur. Rien n\'a été modifié.');
 define('_SETUP_INSTALLED','Le site est déjà installé, l\'installateur reste fermé. Supprimez setup.php du serveur s\'il y est encore.');
+define('_SETUP_GD','Images et miniatures');
+define('_SETUP_CURL','Requêtes vers d\'autres sites');
 define('_SHOWINMENU','Le rendre visible dans le bloc de modules?');
 define('_ADMINLOGO','Installation du logo du panneau d\'administration');
 define('_ADMINLOGOP','Logo du panneau d\'administration');

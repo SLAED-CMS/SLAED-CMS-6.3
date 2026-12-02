@@ -5,8 +5,6 @@
 [![MySQL](https://img.shields.io/badge/MySQL-8.0.16%2B-00758F.svg)](https://www.mysql.com/)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Status](https://img.shields.io/badge/Status-Active_Development-orange.svg)](#)
-[![Migration](https://img.shields.io/badge/Migration-90%25_Complete-purple.svg)](#)
-[![Security](https://img.shields.io/badge/Security-90%2F100-brightgreen.svg)](SECURITY.md)
 
 **Modular PHP Content Management System**
 
@@ -47,11 +45,11 @@ http://localhost/setup.php
 - **PHP:** 8.4+
 - **Database:** PDO MySQL-compatible server (MySQL 8.0.16+ or MariaDB 10.5.2+), InnoDB; MySQL 8.4 or MariaDB 10.11 and newer recommended, since MySQL 8.0, MariaDB 10.5 and 10.6 are out of upstream support
 - **Web Server:** Apache or LiteSpeed with `mod_rewrite`, or nginx with the `server` block of `nginx.conf.example`; another PHP-capable server (IIS, Caddy) needs a rule of its own that sends every path that is no file or folder to `index.php`. Readable addresses are the only form of a page address and cannot be turned off
-- **Extensions:** `composer.json` requires PDO, JSON, mbstring, GD and cURL. Fileinfo, Zip and Zlib are declared under `suggest`: the upload service falls back to its own structural validators without them. SMTP over TLS uses OpenSSL and the Sendmail transport uses `proc_open`. The installer does not go on while PDO MySQL, JSON or mbstring is missing; a missing Zip or Zlib only gets a warning row, and the archives of that kind stay off
+- **Extensions:** `composer.json` requires PDO, JSON, mbstring, GD and cURL. Sodium, Fileinfo, Zip and Zlib are declared under `suggest`. Without Sodium the core verifies the signature of an update in pure PHP, about a tenth of a second per check; without the other three the upload service falls back to its own structural validators. SMTP over TLS uses OpenSSL and the Sendmail transport uses `proc_open`. The installer does not go on while PDO MySQL, JSON, mbstring, GD or cURL is missing; a missing Zip or Zlib only gets a warning row, and the archives of that kind stay off
 - **Encoding:** UTF-8 / utf8mb4, collation `utf8mb4_unicode_520_ci`, the newest one both MySQL and MariaDB know
 
 > [!NOTE]
-> SLAED CMS has no runtime Composer dependency. `composer.json` declares only the PHP version; PHPStan, PHPUnit and PHP-CS-Fixer live in `require-dev` and are not part of a release.
+> SLAED CMS has no runtime Composer dependency. `composer.json` declares the PHP version and the extensions the code requires; PHPStan, PHPUnit, ParaTest and PHP-CS-Fixer live in `require-dev`, and neither they nor `composer.json` are part of a release.
 
 ---
 
@@ -154,7 +152,7 @@ composer quality
 - **Backend:** PHP 8.4+
 - **Database:** `Database` class in `core/classes/pdo.php` with prepared statements and `getSql*` methods
 - **Template Runtime:** `core/classes/template.php`
-- **Editors / JS Plugins:** `Editor` class in `core/classes/editor.php`, pluggable editor system under `public/plugins/editors/` (bundled drivers: ckeditor, codemirror, plain, tinymce, toastui); additional plugins: altcha, highlightjs, htmx, tablesort, system
+- **Editors / JS Plugins:** `Editor` class in `core/classes/editor.php`, pluggable editor system under `public/plugins/editors/` (bundled drivers: ckeditor, codemirror, plain, tinymce, toastui); additional plugins: altcha, highlightjs, htmx, presentation, tablesort, system
 - **Content Parsing:** `Parser` class in `core/classes/parser.php`
 - **Security Helpers:** `getVar()`, `getSiteToken()`, `checkSiteToken()`, `getPassHash()`, `checkPassHash()`
 - **Languages:** 6 bundled locale files in `lang/`
@@ -194,7 +192,7 @@ Bundled themes currently present in the repository:
 
 Every page has one readable address without an id — `/files`, `/files/adaptivnyi-shablon-pure`, `/forum/modul-poiska`, `/users/eduard` — kept in the registry `_routes`; `index.php` resolves the path into the `go`, `name`, `op`, and optional `file` parameters it routes by, and every other form of a page answers one 301 to its address. Standard module requests resolve to `modules/<name>/<file>.php`, while special direct flows include RSS, OpenSearch, XSL, generated CSS, generated JavaScript, and numeric helper endpoints.
 
-The path is cut before the database connects, at the top of `core/security.php`: a path of `index.php` of up to five words of `[A-Za-z0-9_-]` goes on to the resolution of `index.php`, any other one, an old `*.html` address included, gets the 404 page; a path after another script (`/admin.php/x`) answers 301 to that script with the same query. `docs/ARCHITECTURE.md`, "Address Boundary", describes the registry, the parsing, the building and the redirect. A request under `uploads/` that the light path does not serve answers 410.
+The path is cut before the database connects, at the top of `core/security.php`: a path of `index.php` of up to five words of `[A-Za-z0-9_-]` goes on to the resolution of `index.php`, any other one, a `*.html` address included, gets the 404 page; a path after another script (`/admin.php/x`) answers 301 to that script with the same query. `docs/ARCHITECTURE.md`, "Address Boundary", describes the registry, the parsing, the building and the redirect. A request under `uploads/` that the light path does not serve answers 410.
 
 Admin requests enter through `admin.php`, which loads `admin/index.php` and then resolves admin handlers from `admin/modules/*.php` and `modules/*/admin/`.
 
@@ -223,9 +221,9 @@ slaed-cms/
 │   ├── security.php       # Security helpers
 │   └── classes/
 │       ├── editor.php     # Pluggable editor system
-│       ├── parser.php     # Markdown and BBCode parser
+│       ├── parser.php     # Markdown parser with the SLAED tags
 │       ├── pdo.php        # Database class
-│       └── template.php   # Modern template runtime
+│       └── template.php   # Template runtime
 ├── docs/                  # Architectural documentation and guidelines
 ├── lang/                  # Main language files
 ├── modules/               # Frontend modules
@@ -248,11 +246,9 @@ slaed-cms/
 
 ## Development Notes
 
-- Current runtime code and actively modernized components coexist in the repository.
-- New template work targets `core/classes/template.php`, the shared `$tpl` runtime object, and HTML files under `templates/*`.
+- New template work targets `core/classes/template.php`, the shared `$tpl` runtime object, and HTML files under `public/templates/*`.
 - Current theme directories are `admin` and `aurora`.
-- Current module directories are `account`, `changelog`, `contact`, `forum`, `node`, `presentation`, `recommend`, `rss`, `search`, `sitemap`, `users`, and `voting`.
-- Public documentation aims to describe the current repository state, not a future fully completed migration.
+- Current module directories are `account`, `changelog`, `contact`, `forum`, `master`, `node`, `presentation`, `recommend`, `rss`, `search`, `sitemap`, `users`, and `voting`; `master` and `changelog` stay out of a release.
 
 For contribution rules and coding conventions, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -300,7 +296,7 @@ release ships.
 | [docs/PRINCIPLES.md](docs/PRINCIPLES.md) | Engineering principles |
 | [docs/PERFORMANCE.md](docs/PERFORMANCE.md) | Performance architecture and optimization priorities |
 | [docs/EDITORS.md](docs/EDITORS.md) | Pluggable Editor and Plugin system architecture |
-| [docs/PARSER.md](docs/PARSER.md) | Content parsing and Markdown/BBCode architecture |
+| [docs/PARSER.md](docs/PARSER.md) | Content parsing: Markdown and the SLAED tags |
 | [docs/UPDATE.md](docs/UPDATE.md) | Updates from the panel: releasing, signing, the master, installation, privacy |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Contribution and coding rules |
 | [SECURITY.md](SECURITY.md) | Security policy |

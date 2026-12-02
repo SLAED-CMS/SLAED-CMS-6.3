@@ -12,10 +12,14 @@ The platform does the hard parts. `showModal()` gives the focus trap, the top la
 `plugins/system/slaed.js` writes only what the platform does not give: the scroll lock, the animated exit, the
 placing, the stacking, the drag, and the key a non-modal dialog does not answer.
 
-The component is declared once and byte-identically in `templates/aurora/assets/css/theme.css` and
-`templates/admin/assets/css/theme.css`. Both copies consume theme tokens from `base.css`, so the same block
-produces a different window in each theme by design — the corner, the elevation and the head plate of the two
-themes differ because their tokens differ.
+The component is declared once in each theme, in `templates/aurora/assets/css/theme.css` and
+`templates/admin/assets/css/theme.css`. Both copies consume theme tokens from `base.css`, so the same rules
+produce a different window in each theme by design — the elevation and the head plate of the two themes differ
+because their tokens differ. The copies themselves differ in six places: the corner takes `--sl-radius-2` in
+`admin` and `--sl-radius-3` in `aurora`; a disabled button fades by `--sl-fade-muted` in `admin` and by
+`--sl-fade-disabled` in `aurora`; on a phone the buttons of the foot and the actions of the head have sizes of
+their own in each theme; `admin` alone carries `dialog.sl-modal.sl-modal-top`, a window that holds its top while
+its body changes, and `.sl-modal-warn .sl-modal-btn-main`, the strong tone of the main button of a warning.
 
 There is no reference page. The canon is checked against the shipped windows themselves, listed under
 *Where the windows are*, with the Verification list at the end of this document.
@@ -81,9 +85,10 @@ theme owns the default, `sl-modal-sm`, `-lg` and `-xl` override it on the window
 | `data-sl-focus` | where the keyboard lands on open |
 | `data-sl-window` | present means the non-modal presentation |
 
-`data-sl-open` opens a window that needs no data. Every window that must be filled before it is shown — and today
-that is all of them — is opened from JavaScript with `window.setWindowOpen()` after its content is written. The
-attribute stays because a window whose content is already in the markup needs no script at all to open.
+`data-sl-open` opens a window whose content is already in the markup, with no script of its own: the options
+`#sl-settings` of `layouts/admin.html` and the watch window of the floating menu, of the block «Администрация» and of
+the session summary. A window that must be filled before it is shown is opened from JavaScript with
+`window.setWindowOpen()` after its content is written.
 
 The engine writes `data-sl-moved`, `data-sl-left` and `data-sl-top` on a windowed dialog to remember where the
 user put it. These are internal state and are never authored in a template.
@@ -114,7 +119,7 @@ viewer from the same function without a flag of its own. The `view` window opens
 
 ## JavaScript API
 
-`plugins/system/slaed.js` exports four functions on `window`:
+`plugins/system/slaed.js` exports the window engine as four functions on `window`:
 
 | Function | Use |
 |---|---|
@@ -138,7 +143,8 @@ internal to the engine.
 uses `sl-is-full`, `sl-is-shut` and `sl-is-locked`. `sl-is-locked` sits on `<html>` while a modal window is open.
 
 **Element ids.** Hyphenated `sl-*`, like the classes: `#sl-confirm`, `#sl-share-sheet`, `#sl-share-qr`,
-`#sl-icon-window`.
+`#sl-icon-window`. Two ids of the file desk of the panel stand outside the rule: `#slfmedit`, the window of the
+file editor, and `#slfmbody`, the body of the desk.
 
 **JavaScript functions.** A name is camelCase, verb + noun, 6-24 characters. Short
 verb-plus-adjective names such as `setOpen`, `setShut` or `setFull` do not satisfy the rule.
@@ -189,7 +195,7 @@ The editor palette and the editor comparison are modal and live inside the `<tem
 `Editor::getFrame()` prints once per answer; the runtime clones each into the page on its first call, so a page of many
 editors carries one of each.
 The emoji panel is the shared runtime's since every text engine opens it: `Editor::getEmojiPanel()` prints its partial
-once per answer, and it is `data-sl-window`. The File Manager left the editor for the theme and is built by `getFileManagerWindow()` from the
+once per answer, and it is `data-sl-window`. The File Manager belongs to the theme and is built by `getFileManagerWindow()` from the
 rule of one upload place; it is `data-sl-window` inside the editor, where the text under it has to stay reachable, and
 modal beside a form field, where nothing else is worked on at once.
 

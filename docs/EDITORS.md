@@ -59,13 +59,13 @@ editors. CodeMirror serves both roles from one plugin:
 
 - `id`: *Required.* Unique identifier, equal to the name of the folder; `Editor::getManifest()` refuses a manifest named
   apart from its directory, so no key reaches a manifest or a driver outside its own folder.
-- `label`: *Required.* Human-readable name used in the settings.
+- `label`: *Optional.* Human-readable name used in the settings; without it the settings show the `id`.
 - `type`: *Required.* `content` (a text editor), `code` (a code editor), or a list of both. `Editor::checkType()` reads
   one string and a list through the same check; `getCode()`, `checkManifest()` and `getEditorList()` all ask it.
 - `driver`: *Required.* The PHP class name implementing the editor's logic.
 - `entry`: *Required.* The PHP file to require (usually `driver.php`).
-- `enabled`: *Required.* Boolean. If `false`, the editor is ignored.
-- `priority`: *Required.* Integer sorting order of the settings lists.
+- `enabled`: *Optional.* Boolean, `true` by default. If `false`, the editor is ignored.
+- `priority`: *Optional.* Integer sorting order of the settings lists, `100` by default.
 - `roles`: *Required.* `user` and/or `admin`: where the editor may be chosen. A code editor needs `admin`.
 - `profiles`: *Required.* `simple` and/or `full`.
 - `formats`: *Required.* `plain`, `markdown`, `html`. The first is the one the editor **stores**, `Editor::getFormat()`:
@@ -250,7 +250,7 @@ the descriptions. The template screen of the theme passes no `lint`: a whole tem
 ### Capsule and palette
 
 The capsule of `editor-kit.html` stands in groups (`sl-editor-grp`), each command marked with what it needs
-(`data-sl-editor-need`: `cm`, `code`, `text`, `markdown`, `files`, `vars`, `lint`, `preview`); the runtime drops what the
+(`data-sl-editor-need`: `cm`, `code`, `edit`, `text`, `markdown`, `files`, `vars`, `lint`, `preview`); the runtime drops what the
 frame cannot serve and a group left empty. It keeps to one line no wider than `--sl-capsule-max-width` and scrolls what
 does not fit; under 900 points the folds and the two format commands leave it (`sl-editor-wide`) and under 560 the group
 of preview, comparison, copy and reset (`sl-editor-mid`), every command staying in the palette.
@@ -367,7 +367,7 @@ toolbar words. A form row calls `getFileManagerField()`, which wraps the same
 helper in field mode.
 
 **The runtime lives in `plugins/system/filemanager.js`**, beside `slaed.js`, and
-publishes `window.SlaedFileManager` with four entries:
+publishes `window.SlaedFileManager` with six entries:
 
 | Entry | Use |
 |---|---|
@@ -375,9 +375,11 @@ publishes `window.SlaedFileManager` with four entries:
 | `deleteUpload(id)` | releases that binding when the editor leaves the page |
 | `addField(id, node, opt)` | the window bound to a form row's box; installs neither, because both return early on a missing editor |
 | `addPanel(id)` | opens or closes the window of an editor, from a button outside the vendor toolbar |
+| `getTpl(id, name)` | a draw template of the window (see below) |
+| `options` | the options of each bound window by its id |
 
 Delivery is `getFileManagerWindow()` under a `static $done` — the pattern
-`Editor::getThemeSkin()` already uses — and not `$conf['global']['script_f']`,
+`Editor::getThemeSkin()` already uses — and not `$conf['script_f']`,
 which would load it on every page of the site.
 
 **Plain Plus and CodeMirror as text bind through an adapter.** `getPort()` of
@@ -404,10 +406,10 @@ the full screen of the shell by itself: `setWindowFront()` in `slaed.js` lifts i
 from layer 10050 up, above `--sl-z-modal`.
 
 **The namespaces are split and there is no alias.** `SlaedToastUi` is the editor
-plugin's own namespace for its tags; the file-manager runtime left it first and the
-emoji panel followed, as `SlaedEmoji` in `plugins/system/emoji.js` with its word
+plugin's own namespace for its tags; the file-manager runtime has `SlaedFileManager`
+and the emoji panel `SlaedEmoji` in `plugins/system/emoji.js`, with its word
 lists in `plugins/system/emoji/<locale>.js`, because Plain Plus and CodeMirror as
-text open it too, on every field and loaded on the first press. `editor-tags.js`
+text open them too, the emoji panel on every field and loaded on the first press. `editor-tags.js`
 calls both namespaces explicitly:
 
 ```js
@@ -419,14 +421,14 @@ An alias would have hidden the coupling rather than cut it, and the failure it
 hides is silent: a condition that is simply false leaves the editor without its
 file button and writes nothing to the console. The runtime keeps its own editor
 map, written in `addUpload()` and never in `addField()`, with local `getEditor()`
-and `insertText()` over it; `editor-tags.js` keeps its own copies for its own use.
+and `addText()` over it; `editor-tags.js` keeps its own copies for its own use.
 
 **The null editor is the field mode and it stays silent.** A field place has no
 editor in the map, so `getEditor()` answers null and the three editor-only paths —
 `addSource`, `addAttach`, `setRoom` — disable themselves through
-guards that were already there. That is designed behaviour, not leftover code.
+their own guards. That is designed behaviour, not leftover code.
 
-**The draw templates travelled with the runtime.** `api.getTpl()` finds
+**The draw templates are delivered with the runtime.** `api.getTpl()` finds
 `<template data-tpl="…">` inside the container named by `opt.tpl`. The eleven the
 runtime needs — `fm-act`, `fm-busy`, `fm-dial`, `fm-job`, `fm-pick`, `fm-prop`,
 `fm-row`, `fm-tile`, `fm-why`, `msg-info`, `msg-warn` — live in
@@ -435,21 +437,21 @@ under the same `static $done` as the script. The four the emoji panel needs —
 `emoji-panel`, `emoji-tab`, `emoji-item`, `emoji-empty` — live in
 `partials/emoji-panel.html`, printed once per answer by `Editor::getEmojiPanel()`
 with the words of the panel and the addresses its script loads by. Without this
-split the window opens on a page with no editor and draws no tile, no row, no
-queue card and no message, every one of them silently, because `getTpl()` answers
-null and every caller tolerates null.
+split the window would open on a page with no editor and draw no tile, no row, no
+queue card and no message, every one of them silently, because `getTpl()` would
+answer null and every caller tolerates null.
 
-`data-editor` was deliberately **not** renamed. It is read from the runtime, from
+`data-editor` keeps its name. It is read from the runtime, from
 `emoji.js`, from the partial itself, from `getWindowShot()` and from the
-insert-options window of `getEditorFileKit()`; a template-only rename breaks the editor
-silently, and the gain is cosmetic — the attribute names the window instance,
+insert-options window of `getEditorFileKit()`; a template-only rename would break the
+editor silently for a cosmetic gain, and the attribute names the window instance,
 which is true in both modes.
 
 ## Stored Text on Mount and Save
 
 Every text the parser renders as Markdown is stored as typed: `filterSourceText()` in `core/security.php` turns the line ends a browser submits as CRLF into LF, drops `[usehtml]` and `[usephp]` of a writer without the capability, applies the censor list to a non-administrator (not to a Node text) and trims; nothing is escaped and no `<br>` is written, because the parser escapes at render. Node, comments, private messages, forum posts, signatures, own blocks, blocks, admin messages, newsletters and the contact text go through it, whatever the editor and its format. `getTplTextarea()` mounts the stored text unchanged in every format, so a save without a change stores the bytes it mounted. CodeMirror as text mounts through the same function, and the private messages hand the stored text to forward and the quote to reply unchanged as well.
 
-A text written before this rule can still carry CR or white space at its ends; its first save stores it with LF and trimmed. `tests/Unit/EditorBreakTest.php` drives hard breaks, empty lines, entities, typed tags, quotes and a fence through the shipped mount, the browser submit and the save with `tests/Support/break_probe.php`, and holds the writers and the render mode of every store.
+A stored text that still carries CR or white space at its ends is stored with LF and trimmed by its next save. `tests/Unit/EditorBreakTest.php` drives hard breaks, empty lines, entities, typed tags, quotes and a fence through the shipped mount, the browser submit and the save with `tests/Support/break_probe.php`, and holds the writers and the render mode of every store.
 
 Toast UI starts in its markdown mode and hands the text back byte for byte. Its WYSIWYG mode, one click away in the editor, rewrites the text on the way back: it reads every line as a paragraph and writes a hard break back as nothing (`a` and two spaces, a line end and `b` come back `ab`), and a `<br>` as a bare line end. A member who switches modes loses breaks there, whatever the server mounts.
 

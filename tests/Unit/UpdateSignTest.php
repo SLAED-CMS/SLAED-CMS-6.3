@@ -282,7 +282,8 @@ final class UpdateSignTest extends TestCase
         foreach (['core/system.php', 'public/', 'README.md', 'storage/update/files.json', 'modules/news/lang/ru.php'] as $good) {
             $this->assertTrue(Update::isPackagePath($good), $good.' was refused');
         }
-        foreach (['../x', 'core/../x', '/core/x', 'core\\x', 'C:/x', 'junk/x', 'core//x', 'core/./x', 'storage/update/client/keys.json', 'storage/update/master/', ''] as $bad) {
+        $list = ['../x', 'core/../x', '/core/x', 'core\\x', 'C:/x', 'junk/x', 'core//x', 'core/./x', 'storage/update/client/keys.json', 'storage/update/master/', ''];
+        foreach ([...$list, 'docs/UPDATE.md', 'tests/Unit/x.php', 'tools/release.php'] as $bad) {
             $this->assertFalse(Update::isPackagePath($bad), $bad.' passed');
         }
         $this->assertTrue(Update::isSiteFile('config/global.php'));

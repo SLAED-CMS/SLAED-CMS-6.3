@@ -145,8 +145,7 @@ CREATE TABLE `{prefix}_points` (
   KEY `uid_action_created` (`uid`, `action`, `created`),
   KEY `action_created` (`action`, `created`),
   KEY `created` (`created`),
-  KEY `target` (`scope`, `mid`),
-  CONSTRAINT `{prefix}_fk_points_rid` FOREIGN KEY (`rid`) REFERENCES `{prefix}_points` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `{prefix}_fk_points_rid` FOREIGN KEY (`rid`) REFERENCES `{prefix}_points` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT,
   CONSTRAINT `{prefix}_chk_points_uid` CHECK (`uid` > 0)
 ) ENGINE={engine} DEFAULT CHARSET={charset} COLLATE={collate};
 ```
@@ -340,7 +339,7 @@ Every call site of `addEvent()`/`getEventId()` in the tree. "Never" means the aw
 |---|---|---|---|---|---|
 | `publish` | `node.<type>` | `node:<id>` | `NodeService::setPublishJob()` from `addNode()`, `updateNode()`, `updateNodeStatus()`; `setPublishDue()` from `updateNodePublishList()` | First Published state with a reached date, in the write's transaction; a future date is awarded when the scheduler job `nodepublish` delivers it. Recipient: the registered author. | `deleteNode()`, in the delete transaction; a failed compensation fails the delete |
 | `publish` | `forum.topic` | `topic:<id>`, `mid` topic id | `modules/forum/index.php` `send()` | Registered author creates a visible topic, or a moderator edit makes a hidden one visible | Final `delete()` of the topic |
-| `comment` | `forum.topic` | `post:<id>`, `mid` topic id | `modules/forum/index.php` `send()` | Registered author creates a visible post, or a moderator edit makes a hidden one visible | Final `delete()` of the post |
+| `comment` | `forum.topic` | `post:<id>`, `mid` topic id | `modules/forum/index.php` `send()` | Registered author creates a visible post, or a moderator edit makes a hidden one visible | Final `delete()` of the post or of its topic |
 | `comment` | `account`, `voting`, `node.<type>` | `comment:<id>`, `mid` target id | `Comment::addComment()`, `Comment::setStatus()` via `updateTargetPoints()` | The comment first becomes visible: added published, or approved | `Comment::deleteComment()`, `Comment::deleteTarget()` |
 | `view` | `node.<type>` | `node:<id>` | `NodeService::updateNodeViews()` | Counted view by a registered reader, once per material | Never |
 | `download` | `node.<type>` | `asset:<id>` | `NodeService::updateNodeAssetHits()` | Allowed download start of a role with mode `download`, registered visitor, once per resource | Never |
@@ -378,7 +377,7 @@ Rules behind the map:
   transaction for the whole removal, counters of the categories included (`getEventId()` requires one). A post moved to the recycle bin loses its `pid` and
   becomes a topic row, so the final delete of a row without `pid` looks for `topic:<id>` first and then
   `post:<id>`; topic and post ids share one sequence, so both sources never exist for one id. Deleting a topic
-  compensates only the topic author's `publish`; the `comment` awards of posts inside it stay. A new post takes its
+  compensates the topic author's `publish` and the `comment` award of every reply inside it. A new post takes its
   id from `getSqlLastId()`.
 - Node deferred publication: a future date creates a `_node_publish` job, no early `Point` call. The source stays
   `node:<id>`, so a repeated job never awards twice. Zero, disabled or over the limit: processed without a row;
@@ -389,8 +388,8 @@ Rules behind the map:
 - Owners without a transaction of their own open one: forum `delete()`. Like `Comment` and `NodeService` they check the compensation: a
   false `getEventId()` or a refused compensation (already logged by `Point`) rolls the deletion or status change
   back and answers `_ERROR`. The award of these owners stays unchecked, as every award.
-- Removed without replacement: page views in `setHead()` (no object and no stable source) and rating rewards in
-  `getRatingView()`. `setHead()` and `getRatingView()` never reach `$pnt`.
+- No award for page views (`setHead()` has no object and no stable source) and none for ratings: `setHead()` and
+  `getRatingView()` never reach `$pnt`.
 
 ## Administration
 
@@ -412,8 +411,8 @@ Tab `_POINTS` of the groups screen, ops `points` and `pointssave`.
   configured actions), `day` (`YYYY-MM-DD`). The total is counted by `SELECT COUNT(*) FROM (SELECT 1 ... LIMIT 5000)`
   and the page number is clamped to the pages of that count, so the screen
   costs the same on a journal of any length; older rows are reached through the filters. Columns: id, date, user
-  and uid, action by its label, scope / source, points, note. The list canon `getTplAdminList()` draws it, the
-  filter in the module head and the rules form above the rows.
+  and uid, action by its label, scope / source, points, note. The list canon `getTplAdminList()` draws it with the
+  filter in the module head; the rules form stands on its own tab (`op=points`).
 
 ### Account form: `modules/account/admin/index.php`
 
@@ -454,8 +453,8 @@ Tab `_NULLPOINTS` (op `pointreset`), submitted to `resave()` with `points = 1`, 
   savepoints, lock order, unproven outcomes, stale snapshots, concurrent writers (real processes) and the resumable
   shared reset (`setPointsReset()` lifted from the account admin by name).
 - `tests/Unit/PointOwnersTest.php` checks the source tree: the files calling `$pnt->addEvent`/`getEventId` are
-  exactly the owner map with its event keys; the legacy helpers `updatePoints()`/`addPointsAction()` and
-  `users.point(s)` are gone; ratings and `setHead()` never reach `Point`; each `_POINTS_<ACTION>` label exists once
+  exactly the owner map with its event keys; no code calls `updatePoints()`/`addPointsAction()` or reads
+  `users.point(s)`; ratings and `setHead()` never reach `Point`; each `_POINTS_<ACTION>` label exists once
   in all six `lang/*.php`; the lock order; the 100-page journal count. The labels are read only through
   `constant('_POINTS_'.strtoupper($name))`, so this test is where a search by name finds them.
 - `tests/Unit/UpdatePointsTest.php` drives `setUpdatePoints()` through `tests/Support/update_probe.php`: a clean

@@ -1,8 +1,7 @@
 # Node
 
 Node is the one content module of SLAED. A single `node` module serves any number of content types side by
-side and replaces the nine separate content modules `news`, `pages`, `faq`, `help`, `jokes`, `content`,
-`links`, `files` and `media`. A type is configuration, not code: its row in `_node_types`, its section in
+side. A type is configuration, not code: its row in `_node_types`, its section in
 `config/node.php`, its field definitions, its upload rule and its rating rule. A simple type is created in the
 admin panel without PHP; special behaviour comes from a registered extension. Node does not own the shared
 subsystems it uses: points (`Point`, [POINTS.md](POINTS.md)), rating (`Rating`, [RATINGS.md](RATINGS.md)),
@@ -20,8 +19,7 @@ remaining modules alike.
   write rights, so a controller is never the only security boundary.
 - Every compound write is one transaction: it completes as a whole or rolls back.
 - List pages do not issue queries per row.
-- Every material has one global id (`_nodes.id`) and every type one canonical route by its public name. The
-  public contract does not depend on ids, URLs, tables or APIs of the replaced modules.
+- Every material has one global id (`_nodes.id`) and every type one canonical route by its public name.
 - Themes own all HTML and visual variants; PHP passes facts, data, URLs and semantic flags.
 
 ### Type profiles
@@ -85,8 +83,8 @@ set, short lowercase variables). Node adds:
 
 - Class files in `core/classes/node/` are one lowercase word without the `node` prefix (`typeinput.php`).
 - Language constants specific to Node use the prefix `_NODE_` (at most 18 characters with the underscore):
-  public ones in `modules/node/lang/`, admin ones in `modules/node/admin/lang/`, those of shared admin
-  screens in `admin/lang/`. Field type labels are `_FIELDS_BOOL`, `_FIELDS_INT`, `_FIELDS_DECIMAL`.
+  public ones in `modules/node/lang/`, the field labels of the profiles in the site dictionary `lang/`, admin
+  ones in `modules/node/admin/lang/`, those of shared admin screens in `admin/lang/`. Field type labels are `_FIELDS_BOOL`, `_FIELDS_INT`, `_FIELDS_DECIMAL`.
 - No temporary aliases of classes or methods; no `_at` suffix on date columns.
 
 ### Public type name
@@ -96,12 +94,13 @@ A type name matches `^[a-z][a-z0-9]{0,19}$` and is fixed at creation. `NodeServi
 - the reserved names `node`, `admin`, `index`, `setup`, `core`, `config`, `storage`, `templates`, `plugins`,
   `uploads`, `tools`, `tests`, `vendor` and the Windows device names `con`, `prn`, `aux`, `nul`,
   `com1`-`com9`, `lpt1`-`lpt9`;
-- the name of an existing module (in `$conf['modules']` or `modules/<name>/`), except the nine replaced
-  names, which a type may take; a registered name always routes to Node, never to an old module;
-- a name that already has a section in any of the four configuration areas of a type (see below);
-- a name whose directory exists under `uploads/` in a different letter case;
+- the name of an existing module: a folder `modules/<name>/` always, a key of `$conf['modules']` unless it is one
+  of the nine names `news`, `pages`, `faq`, `help`, `jokes`, `content`, `links`, `files`, `media`
+  (`NodeService::SWAPS`), which a type may take; a registered name always routes to Node;
+- a name that already has a section in any of the four configuration areas of a type (see below), except an upload
+  rule stored under one of the nine names, which the new type takes over;
 - a name that categories, comments or favorites of an earlier owner still carry (`modul = <name>`);
-- an existing `uploads/<name>` directory that holds anything but guard files;
+- an existing `uploads/node/<name>` directory that holds anything but empty directories;
 - a name `Route::checkTypeName()` refuses: an entry of `public/`, `uploads`, `api`, and every name the registry of
   addresses holds as a path — the name of a deleted type is never given again.
 
@@ -120,7 +119,7 @@ of a `_nodes` column.
 | Address, route parameter, registry | `/<name>` (the `type` row of `_routes`), `name=<name>`, `_node_types.name` |
 | Type settings | `$conf['node']['types'][<name>]` in `config/node.php` |
 | Field definitions | `$conf['fields']['node'][<name>]` in `config/fields.php` |
-| Uploads | rule `$conf['uploads'][<name>]`, place `<name>.attach`, directory `uploads/<name>` |
+| Uploads | rule `$conf['uploads'][<name>]`, place `<name>.attach`, directory `uploads/node/<name>` |
 | Rating | rule `$conf['ratings']['node.<name>']`, scope `node.<name>` |
 | Point scope | `node.<name>` |
 | Categories, comments, favorites | `modul = <name>` |
@@ -153,10 +152,10 @@ when the theme has it and the base file otherwise. The files the `aurora` theme 
 ```text
 core/classes/node/          core: models, contracts, services
 core/classes/node/ext/      extensions and their closed factory
-modules/node/               public and admin HTTP adapters, language files, profiles
+modules/node/               public and admin HTTP adapters, language files, profiles, builder sections
 blocks/node.php             the one file block of Node
 config/node.php             Node settings and type settings
-storage/update/sql/table.sql  the only DDL of the Node tables
+storage/update/sql/table.sql  the DDL of the Node tables
 ```
 
 ### Core files
@@ -170,7 +169,7 @@ storage/update/sql/table.sql  the only DDL of the Node tables
 | `extension.php` | `interface NodeExtension`, ten methods |
 | `query.php`, `service.php`, `view.php` | `NodeQuery` (all reads), `NodeService` (all writes), `NodeView` (template data) |
 | `ext/load.php` | `getNodeExtension()`, the closed extension factory |
-| `ext/support.php`, `ext/sync.php` | `NodeSupport`, `NodeSync`, both `implements NodeExtension` |
+| `ext/event.php`, `ext/support.php`, `ext/sync.php` | `NodeEvent`, `NodeSupport`, `NodeSync`, all `implements NodeExtension` |
 
 All value objects are `final readonly` with one constructor and public typed properties; the other classes
 are `final`. The directory is flat: no `Registry`, `Provider`, `Repository`, `Manager` or `Factory`, no
@@ -180,16 +179,17 @@ getters or setters, no subdirectory beside `ext/`.
 
 - `Node` holds one read material in `_nodes` column order - `fields` is the decoded `field`, `pubdate` the
   `published` column - then the requested sets `cids` (int list), `rels` (`NodeRelation[]`), `assets`
-  (`NodeAsset[]`) and the joined `uname` and `ctitle`. `null` marks a value not loaded or hidden (`ip` for
+  (`NodeAsset[]`) and the joined `uname`, `ctitle`, `path` (the address of the material) and `upath` (the address of
+  its author). `null` marks a value not loaded or hidden (`ip` for
   anyone who does not moderate the type). It runs no lazy query.
 - `NodeInput` carries full sets: `cid`, `cids`, `aname`, `title`, `intro`, `body`, `fields`, `poll`, `home`,
-  `comon`, `pinned`, `pubdate`, `expires`, `rels`, `assets`, `ext` (extension data, not a column). The state
+  `comon`, `pinned`, `pubdate`, `expires`, `rels`, `assets`, `ext` (extension data, not a column), `path` (the field "Адрес" of the panel form). The state
   travels separately.
 - `NodeTypeInput` carries `title`, `intro`, `ext`, `sort`, `settings`, `fields`, `uploads`, `rating`; name
   and expected version travel separately. `NodeType` is the registry row followed by the effective
   `settings`, `fields`, `uploads` and `rating`.
 - `NodeTarget` is the light target of comments, rating and favorites: `type`, `id`, `uid`, `title`, `comon`,
-  `comnum`, `score`, `ratings`; no text, no URL, no query.
+  `comnum`, `score`, `ratings` and its address `path`; no text, no query.
 - `NodeContext` holds `uid`, `groups`, `aid`, `mods` (moderated type names), `manage`, `super`, `ip`,
   `lang`, `task` (background) and `polls`. Its constructor refuses admin rights without an administrator
   and a background context with any identity. `getNodeContext()` builds it once per request; only the
@@ -217,9 +217,9 @@ target kind `node.<name>`), `Feed` (safe RSS/Atom loading, limits `rss.bytes`, `
 
 ### Loading
 
-Composer is not a runtime dependency. `core/system.php` requires `field.php`, `point.php`, `rating.php` and
-`comment.php`, then `core/classes/node/load.php`, whose closed class map loads a Node class only when a
-request uses it. It creates `$fld = new Field()` and `$pnt = new Point(...)`; `Point` gets `$conf['points']`
+Composer is not a runtime dependency. `core/system.php` requires `core/classes/node/load.php`, whose closed
+class map loads a Node class only when a request uses it, then, outside the API and `update.php`, `field.php`,
+`point.php`, `rating.php` and `comment.php`. It creates `$fld = new Field()` and `$pnt = new Point(...)`; `Point` gets `$conf['points']`
 only once `$conf['update']['points']` is `'8.0.0'`, otherwise an empty scope that switches it off. `NodeView`
 is created on demand from `Parser` and `Field`; `Feed` is loaded only by its consumers.
 
@@ -248,6 +248,7 @@ modules/node/
 ├── index.php            public entry of every type
 ├── lang/                de, en, fr, pl, ru, uk
 ├── profiles/<name>.json the sixteen shipped profiles, format slaed.node, no PHP
+├── sections/            the sections `feed` and `item` of the site builder (`.json` and `.php`)
 └── admin/
     ├── index.php        admin entry: materials, types, settings
     ├── lang/            de, en, fr, pl, ru, uk
@@ -298,7 +299,7 @@ configuration inside the locked Closure mode of `setConfigFile()` and never writ
 | `_node_sync` | source and schedule of a `sync` material |
 
 All Node tables are InnoDB; `ascii_bin` below stands for `CHARACTER SET ascii COLLATE ascii_bin`.
-`storage/update/sql/table.sql` is the only DDL. It orders the Node tables by dependency, not
+`storage/update/sql/table.sql` is the DDL of an installation. It orders the Node tables by dependency, not
 alphabetically: `_node_types`, `_nodes`, then the other `_node_*` tables; `FOREIGN_KEY_CHECKS` stays on.
 There is no `modules/node/sql/`. The rating tables are described in [RATINGS.md](RATINGS.md), the points
 journal `_points` in [POINTS.md](POINTS.md).
@@ -438,14 +439,14 @@ MariaDB 10.5 and 10.6 are out of upstream support.
 - `ext` holds only a key of the closed extension map, never a class, file or path. It can be set, replaced
   or cleared only while the type is disabled and has no material.
 - A new type is created disabled with version 1 and becomes public only by explicit activation. Activation
-  re-checks everything stored and needs a writable `uploads/<name>` that the web server refuses to serve.
+  re-checks everything stored and needs a writable `uploads/node/<name>` that the web server refuses to serve.
 - Every change of data, settings, fields, upload or rating rule or activity checks the expected version and
   raises it by one together with `updated`; `config/node.php` mirrors it as `types.<name>.version`. A stale
   form changes neither the row nor any of the four configuration areas. Setting the current activity again
   succeeds without a write.
 - Settings live in `config/node.php`, not here. No material counter is cached.
 - A type is deleted only when it has no material in any state (the foreign key enforces the same), no
-  category and no user file in `uploads/<name>`; the deletion also removes its sections from the four
+  category and no user file in `uploads/node/<name>`; the deletion also removes its sections from the four
   configuration areas and the key `node-<name>` from every administrator.
 
 ### `_nodes`
@@ -877,8 +878,8 @@ comments, rating, favorites and search never run SQL against the Node tables. Ru
 
 The classes live in `core/classes/node/` (`Node` in `entity.php`, the others in the lower-case file of their
 suffix: `query.php`, `service.php`, `typeinput.php` …) and load through the closed autoload map of `load.php`:
-an exact class name leads to a known file, no path is built from the name. `getNodeExtension()`, `NodeSupport` and
-`NodeSync` live in `ext/`.
+an exact class name leads to a known file, no path is built from the name. `getNodeExtension()`, `NodeEvent`,
+`NodeSupport` and `NodeSync` live in `ext/`.
 
 ### Models
 
@@ -893,7 +894,8 @@ final readonly class Node {
         public bool $home, public CommentMode $comon, public bool $pinned, public int $comnum, public int $views,
         public int $score, public int $ratings, public NodeStatus $status, public int $version,
         public string $created, public string $updated, public ?string $pubdate, public ?string $expires,
-        public ?array $cids, public ?array $rels, public ?array $assets, public ?string $uname, public ?string $ctitle
+        public ?array $cids, public ?array $rels, public ?array $assets, public ?string $uname, public ?string $ctitle,
+        public ?string $path = null, public ?string $upath = null
     ) {}
 }
 ```
@@ -928,7 +930,8 @@ final readonly class NodeType {
 final readonly class NodeTarget {
     public function __construct(
         public NodeType $type, public int $id, public int $uid, public string $title,
-        public CommentMode $comon, public int $comnum, public int $score, public int $ratings
+        public CommentMode $comon, public int $comnum, public int $score, public int $ratings,
+        public ?string $path = null
     ) {}
 }
 
@@ -946,7 +949,7 @@ final readonly class NodeAsset {
 }
 ```
 
-- `NodeTarget` has no text, sets or URL. `uid` is the stored author (Rating refuses a vote on one's own material
+- `NodeTarget` has no text or sets. `uid` is the stored author (Rating refuses a vote on one's own material
   by it); `0` never proves guest ownership.
 - `NodeRelation` and `NodeAsset` mirror their rows. In a resource, unknown metadata and an absent report are `null`;
   `src` is a path under `uploads/node/<type>` or an external URL; `ruid` is the author of the open report or `0`.
@@ -957,7 +960,7 @@ final readonly class NodeInput {
         public int $cid, public array $cids, public string $aname, public string $title, public string $intro,
         public string $body, public array $fields, public int $poll, public bool $home, public CommentMode $comon,
         public bool $pinned, public ?string $pubdate, public ?string $expires, public array $rels,
-        public array $assets, public array $ext
+        public array $assets, public array $ext, public string $path = ''
     ) {}
 }
 
@@ -1070,7 +1073,7 @@ public function getNodeTypeExport(string $name): string
   stored differences over `node.defaults` (maps by key, lists whole), checks the closed sections (`list`, `view`,
   `form`, `workflow`, `admin`, `features`, `assets`, `integrations`, `ext` via the extension) and refuses a field
   named after a `_nodes` column. It returns the effective settings or throws `INVALID <path>`. The read of a stored
-  type runs the same check and narrows two switches a later rule closed (see Effective settings).
+  type runs the same check and narrows two switches (see Effective settings).
 - `getNodeTypeExport()` needs `manage` or `super` (`NOTFOUND`, `INVALID export` for a broken upload or rating rule)
   and returns pretty-printed JSON `{"format": "slaed.node", "version": 1, "type": {…}}` with exactly the keys of
   `EXPORT`: `name`, `title`, `intro`, `ext`, `sort`, `settings`, `fields`, `uploads`, `rating`.
@@ -1285,11 +1288,11 @@ has `version = 1`; each change of data, configuration or activity adds one. A st
 partial write; a configuration that does not carry the row's version is `STORAGE`.
 
 - `addNodeType()` creates a disabled type. The name matches `^[a-z][a-z0-9]{0,19}$`, is not in the private
-  `RESERVED` list (`node`, system directories, Windows device names), is no module key or `modules/<name>` unless one
-  of the nine replacements (`news`, `pages`, `faq`, `help`, `jokes`, `content`, `links`, `files`, `media`), is free
-  in the four areas and in `uploads/` in any case, and has no categories (`INVALID categories`) or comments and
-  favorites of an earlier owner (`INVALID remains`), and `Route::checkTypeName()` accepts it. Empty `uploads` copies
-  `uploads.all`; empty `rating` becomes `active '1'`, `period '2592000'`, `detail '1'`, `guests '1'`. The type gets
+  `RESERVED` list (`node`, system directories, Windows device names), has no folder `modules/<name>` and is no module key
+  unless one of the nine replacements (`news`, `pages`, `faq`, `help`, `jokes`, `content`, `links`, `files`, `media`),
+  is free in the four areas (an upload rule stored under one of the nine is taken over), and has no categories (`INVALID categories`) or comments and
+  favorites of an earlier owner (`INVALID remains`), and `Route::checkTypeName()` accepts it. Empty `uploads` takes a valid upload rule
+  stored under the name, else copies `uploads.all`; empty `rating` becomes `active '1'`, `period '2592000'`, `detail '1'`, `guests '1'`. The type gets
   its path, its name, in the same transaction; a refused path is `STORAGE`.
 - `updateNodeType()` needs complete rules. `ext` changes only while the type is disabled and has no material.
   Switching off `features.categories` with categories, `features.tree` with `parent` links or `features.related`
@@ -1317,8 +1320,8 @@ text or defined constants; `sort` 0…4294967295; fields by `Field::filterFieldL
 the twelve upload pieces (extensions of `Upload::getSupportedTypes()`, limits ≤ 18 digits, switches 0/1); the four
 rating keys. The section is stored as differences from `node.defaults` (a role keeps `title`, `mode`, `max` and the
 keys differing from `ROLEDEF`), and they must reproduce the checked settings exactly, else `STORAGE`. A new type
-takes an existing `uploads/<name>` only when it holds nothing but the guard files of `FileManager::getGuardFiles()`;
-a missing directory is created with its guards before the row.
+takes an existing `uploads/node/<name>` only when it holds nothing but empty directories (`INVALID files` otherwise);
+a missing directory is created before the row, without a guard file.
 
 #### Material writes
 
@@ -1436,7 +1439,7 @@ public function deleteNodeAssetReport(int $id, NodeType $type, bool $useful): vo
   is a bare basename (≤ 255 bytes) of a type `Upload::getSupportedTypes()` knows. With `id > 0` it must occur in the
   text of a material the reader returns — as an `[attach]` or, inside `[usehtml]`, as the `go=file` address of the
   same material — or in a published comment of that material (any comment not deleted for a moderator), read by
-  `Comment::getAttachTexts()`; its form does not matter, and the extensions of the upload rule today do not either.
+  `Comment::getAttachTexts()`; neither its form nor the extensions of the upload rule matter.
   With `id = 0` (preview) it must be a managed name (`FileManager::checkFileName()`) with an extension of the rule
   that belongs to the visitor unless he moderates, the visitor may write the type or upload into its area, and no
   SQL runs.
@@ -1594,12 +1597,12 @@ All in `core/system.php` unless noted.
 | `getCategoryModules(): array` (`core/helpers.php`) | `forum` and types with `features.categories` |
 
 ```php
-function getFileStream(string $path, string $name, string $mime = 'application/octet-stream', bool $inline = false, bool $cached = false, ?callable $start = null): void
+function getFileStream(string $path, string $name, string $mime = 'application/octet-stream', bool $inline = false, string $cache = 'none', ?callable $start = null): never
 ```
 
-Sends one file and ends the request. A MIME outside the inline registry (common `image/*`, `audio/*`, `video/*`
+In `core/stream.php`. Sends one file and ends the request. A MIME outside the inline registry (common `image/*`, `audio/*`, `video/*`
 types listed in the function) goes as an `application/octet-stream` attachment. ETag `"<32 hex>"` of path, size
-and mtime; `cached` sends private revalidated headers, otherwise `no-store`. `GET` honours one range; a bad one is
+and mtime; `cache` `private` sends private revalidated headers, `public` public ones for a day, `none` `no-store`. `GET` honours one range; a bad one is
 416, several give the whole file; `If-Range` needs the strong ETag or exact date. `$start` runs once before a body
 from byte zero, never for `HEAD`, 304 or 416. The body streams in 64 KiB blocks until the client leaves.
 
@@ -1700,7 +1703,7 @@ Definitions live in `config/fields.php` under `fields.<area>`: `account`, `forum
 `fields.node.<type>`. Definition CRUD and the file write stay outside `Field`.
 
 - `getFieldRules(string $mod)` (`core/helpers.php`) answers the checked set of an area once per request; every area
-  is empty until the 8.0 data update leaves `$conf['update']['fields'] === '8.0.0'`, and a refused set is logged and
+  is empty while `$conf['update']['fields']` is not `'8.0.0'` (`setup.php` writes the mark), and a refused set is logged and
   counts as empty.
 - `getFieldsPost(string $mod, string $old = '')` reads `field[]` for the fixed areas (trusted tags stripped unless
   the main administrator posts) and answers `json`, `errors` and `stop`; without the mark or with a broken set the
@@ -1888,7 +1891,7 @@ filter and returns the canonical settings in the order `list`, `view`, `form`, `
 `Invalid node input: <path>` (for example `list.limit`, `assets.cover.mode`). A field named like a column of
 `_nodes` is refused as `fields.<name>`.
 
-A stored type may predate a rule that closed a switch: `features.submit` of a `sync` type, or `report` of a role
+A stored type can hold a switch that the rules close: `features.submit` of a `sync` type, or `report` of a role
 outside the modes `download` and `link`. When the only refusal is such a switch standing at `true`, the read takes it
 as `false`, logs `Node: a type carries a switch a later rule closed, it is read switched off` with the name and the
 path, and checks again; both switches only narrow what the type grants. A malformed value of them, and every other
@@ -2097,8 +2100,8 @@ names without a definition are dropped on the next change.
 
 Upload extensions must be supported by the upload service and unique; `userupload` and `guestupload` are 0 or 1; the
 other limits are whole numbers of at most 18 digits. The rule is the upload place `<name>.attach` and is edited on the
-shared screen `admin.php?name=uploads&op=config`. The directory of a type is `uploads/<name>` with `thumb/` created on
-demand by Parser; direct web access to it is refused and files are served through `op=asset` and `go=file`.
+shared screen `admin.php?name=uploads&op=config`. The directory of a type is `uploads/node/<name>` with `thumb/` created
+on demand by Parser; direct web access to it is refused and files are served through `op=asset` and `go=file`.
 
 ### Changing a type
 
@@ -2106,7 +2109,7 @@ Types change only through `NodeService`:
 
 | Method | Effect |
 |---|---|
-| `addNodeType(string $name, NodeTypeInput $input): NodeType` | disabled type of version 1, the four areas, `uploads/<name>` with guard files; an existing directory holding anything but guard files is `INVALID files` |
+| `addNodeType(string $name, NodeTypeInput $input): NodeType` | disabled type of version 1, the four areas, `uploads/node/<name>` without a guard file; an existing directory holding anything but empty directories is `INVALID files` |
 | `updateNodeType(string $name, NodeTypeInput $input, int $version): NodeType` | replaces title, intro, ext, sort and all four areas; version + 1 |
 | `updateNodeTypeStatus(string $name, bool $active, int $version): NodeType` | switching on re-checks everything stored, needs a writable directory and the self-check of the upload root answering `closed`; the current state is a no-op |
 | `deleteNodeType(string $name, int $version): void` | refused while materials, categories or user files exist; removes the four sections and `node-<name>` from every administrator, then the empty directory |
@@ -2240,7 +2243,7 @@ function setConfigRestore(string $force = ''): bool
 | Function | Contract |
 |---|---|
 | `getConfig()` | Returns the `config/local.php` snapshot; on a miss rebuilds it under the lock `FileManager::getPathLock(CONFIG_DIR)`. While a marker exists it assembles the snapshot in memory (touched files from the journal side, or from disk when the journal is unreadable or a snapshot fails its hash) and publishes nothing. `$fresh = true` is the publication step; it returns `[]` on failure and leaves the previous `local.php`. |
-| `setConfigFile()`, string form | One independent source; scalars become strings, LF line endings. Refused for `system.php`, `header.php`, `chmod.php`, `local.php` and for `node`, `fields`, `uploads`, `ratings`, `layout`. |
+| `setConfigFile()`, string form | One independent source; scalars become strings, LF line endings. Refused for `header.php`, `chmod.php`, `local.php` and for `node`, `fields`, `uploads`, `ratings`, `layout`. |
 | `setConfigFile()`, Closure form | The only writer of the five shared areas: the four of Node and `layout`, the published layout of the site builder. The closure gets `array $base` (fresh areas, no file wrappers) and `Closure $save`, and returns `'committed'`, `'aborted'` or `'uncertain'`. `$arr`/`$act` must be empty; a nested call is refused. |
 | `$save(array $package, array $proof = []): bool` | Callable once; exactly the five areas, only string, int, bool, null and arrays. Only areas that differ from `$base` are written; an unchanged package succeeds without a journal. |
 | `getConfigCode()` | The one exporter: standard header plus a deterministic `return [...]`. |
@@ -2262,7 +2265,7 @@ The sequence of `NodeService::setTypeWrite()`, which every Node writer of the sh
 1. `setConfigFile()` takes the config lock and re-reads the four areas.
 2. `checkBaseNode()` refuses (`CONFLICT`) when the global Node settings loaded by the request differ from the fresh
    ones, because the settings check reads the loaded `$conf['node']`.
-3. The directory lock of `uploads/<name>`.
+3. The directory lock of `uploads/node/<name>`.
 4. `BEGIN`, the type row by `SELECT ... FOR UPDATE`, the version and data checks, the SQL.
 5. `$save($package, ['kind' => add|update|status|delete, 'name', 'id', 'old', 'new'])`, then `COMMIT`.
 
@@ -2479,8 +2482,8 @@ materials raises its `list.limit`.
 
 - `asset`: `NodeQuery::getNodeAsset()` checks type, role, state, dates, primary category read right and extension
   scope. An external source of a `download` or `link` role redirects; of other modes answers 404 (their templates show
-  the address). A local file is served by `getFileStream()` from `uploads/<name>` outside `thumb/`, inline except for
-  `download`, with a private revalidated HTTP cache (one range 206, bad range 416, several ranges the whole file).
+  the address). A local file is served by `getFileStream()` from `uploads/node/<name>` outside `thumb/`, inline except
+  for `download`, with a private revalidated HTTP cache (one range 206, bad range 416, several ranges the whole file).
 - Only a GET of a `download` role or an external `link` visit calls `updateNodeAssetHits()`, right before the 200
   body, a 206 from byte zero or the 302; HEAD, 304, 416 and later ranges count nothing. Point action `download` or
   `visit`.
@@ -2529,11 +2532,11 @@ administrator whose `_admins.modules` holds `node` or any `node-<type>` (`is_adm
 
 | `op` | Methods | Parameters | Right | Purpose |
 |---|---|---|---|---|
-| `show` (default) | GET, HEAD | `type`, `status` (NodeStatus value, default `Published`), `num` | moderator | materials of the moderated types; for a `support` type the ticket queue with `state` (default the `staff` value, `all` for any), `aid`, `prio`, `num` |
-| `add` | GET, HEAD, POST | `type`; POST `status` (default `Draft`) | moderator | type picker without `type`; create; redirect to `edit`; a refused create takes back the files its request stored |
+| `show` (default) | GET, HEAD | `type`, `status` (NodeStatus value, default `Published`), `num` | moderator | materials of the moderated types; for a `support` type the ticket queue with `state` (default the `staff` value while `status` is `Published`, all otherwise; `all` for any) and `num` |
+| `add` | GET, HEAD, POST | `type`; POST `status` (default `Draft`) | moderator | the form of `type`, without it of the first moderated type without `support`, with the type select in the header; create; redirect to `edit`; a refused create takes back the files its request stored |
 | `edit` | GET, HEAD, POST | `id`, `type`; POST `version`, `action` (`save`/`keep`) | moderator | edit; `keep` reloads the current version with the posted values without writing; a refused save takes back the files its request stored and shows the stored source of the slot again |
 | `status` | POST | `id`, `type`, `status`, `version` | moderator | change state; sends the result mail |
-| `delete` | POST | `id`, `type`, `version` | moderator | physical delete |
+| `delete` | POST | `id[]` (one or more), `type` (without it every moderated type), `status`, `num` | moderator | physical delete; the version of each material is read at the moment of the delete; with "Отметить все N" the list of `type` and `status` goes in portions of 100 |
 | `report` | POST | `id` (resource), `type`, `useful` (`0`/`1`) | moderator | decide a report (`deleteNodeAssetReport()`) |
 | `support` | GET, HEAD, POST | `id`; POST `aid`, `state`, `prio`, `version` | moderator | working card of a ticket; 404 for other types |
 | `sync` | POST | `id`, `type` | moderator | fetch the source immediately (`updateNodeSync()`); 404 for types without `sync` |
@@ -2545,14 +2548,14 @@ administrator whose `_admins.modules` holds `node` or any `node-<type>` (`is_adm
 | `clone` | GET, HEAD, POST | `type`; POST `tname` | manage | export and import under a new name |
 | `export` | GET, HEAD | `type` | manage | download `node-<name>.json` |
 | `import` | GET, HEAD, POST | POST `file` (`.json`, at most 1 MiB), `tname` | manage | import as a new disabled type; a file over 1 MiB, a failed upload and another extension answer 422 with their own text before the writer runs |
-| `config` | GET, HEAD, POST | POST `maxassets`, `maxlist`, `syncbatch`, `send` | manage | edit `limits`; the other Node settings are shown only |
+| `config` | GET, HEAD, POST | POST `maxassets`, `maxlist`, `syncbatch`, `send`, `edit` | manage | edit `limits`; the other Node settings are shown only |
 | `info` | GET, HEAD | - | entry | module documentation |
 
 Answers: a successful write redirects (Post/Redirect/Get). Codes: 400 bad filter value, 403 bad token or missing
 right, 404 unknown op, type, material or profile, 405 with `Allow`, 409 stale version (`CONFLICT`; `config` also when
 a configuration operation is pending), 422 invalid input, 502 a failed source fetch of `sync`, 500 storage. A stale
-material edit shows the differing sections and a link to the current record; a stale state change or delete asks to
-open the record and confirm again. GET never changes data.
+material edit shows the differing sections and a link to the current record; a stale state change asks to open the
+record and confirm again, and a delete takes the version current at its moment. GET never changes data.
 
 The type form edits identity, `list`, `view.mode` (a select of `NodeQuery::MODES`), `features`, `workflow` (access through the category access widget:
 `0|0` all, `1|0` users, `2|<ids>` groups), roles and `integrations`. Fields, upload and rating rules and extension
@@ -2842,8 +2845,8 @@ The cabinet screen «Мои материалы» (`modules/account/index.php`, `
 author in the types with `workflow.lifetime > 0`. `getUserNavItems()` (`core/user.php`) offers it only while an
 active type of `getNodeTypeMap()` has a lifetime, so a site without such a type never shows it.
 
-- The screen reads one page of 20 through `NodeQuery::getNodeTermList()`: title, type, publication date, end date,
-  the state «Виден» or «Скрыт» and the button «Продлить» for a row with an end. A shown material links to
+- The screen reads pages of `pager.rows` rows (`getPageRows()`) through `NodeQuery::getNodeTermList()`: title,
+  type, publication date, end date, the state «Виден» or «Скрыт» and the button «Продлить» for a row with an end. A shown material links to
   its page; an expired one and one whose publication is still ahead are «Скрыт» and plain text. A guest gets the
   login form, a page past the last one 404.
 - The button is a POST form `op=renew` with the material `id` and the token `account`. `renew()` calls
@@ -2884,7 +2887,7 @@ materials as links of `partials/node/hints.html`, each straight to the material.
 `$conf['search']['slet']`, a type outside the search, the module `search` switched off or an unknown name answers
 nothing; a reader refusal is logged and answers nothing. The field waits 300 ms after typing; the behaviour of the
 list under it is in `docs/TEMPLATES.md`, "Node List Contract". Without a script the field submits to the search module
-scoped to the type, as before.
+scoped to the type.
 
 ### RSS
 
@@ -2937,8 +2940,8 @@ sent to the page of the map, one for a stamp that is gone answers `HX-Refresh`. 
 
 One file block, `blocks/node.php`, serves every Node feed. Instance parameters are canonical JSON in
 `_blocks.param` (`VARCHAR(255) NOT NULL DEFAULT ''`) with exactly `type`, `mode`, `limit` in that order: `type`
-is `''` (mixed feed of all active `blocks` types) or one such type; `mode` is `last` or `home` (a named type in
-`home` needs its `home` feature); `limit` is `1..50`, further bounded by `limits.maxlist` and each type's
+is a list of types with the `blocks` integration, each named once, `[]` for the mixed feed of all active ones; `mode`
+is `last` or `home` (each named type in `home` needs its `home` feature); `limit` is `1..50`, further bounded by `limits.maxlist` and each type's
 `list.limit`. `getNodeBlockParam()` answers `null` for anything else, including a stale type.
 
 `admin/modules/blocks.php` edits and validates these fields and flags an invalid instance with `_BLOCKPROBLEM`;
@@ -2955,7 +2958,7 @@ a kind of content" asks `getNodeModeType($mode)`, never a type name:
 | Caller | Modes | Use |
 |---|---|---|
 | `modules/presentation/index.php` | `article`, `docs`, `files` | count, category count, latest material |
-| `admin/modules/monitor.php` `getMonitorDbStats()` | `article`, `files` | dashboard counts |
+| `core/monitor.php` `getMonitorDbStats()` | `article`, `files` | dashboard counts |
 | `templates/aurora/index.php` `getTemplateFaq()` | `faq` | header marquee |
 
 The profile (`core/user.php`) counts an author's materials with `NodeQuery::getNodeAuthorStat()` and lists the
@@ -3061,7 +3064,8 @@ stores it.
 `NodeSupport` (`core/classes/node/ext/support.php`) makes its type a private Ticket System: a material is a
 request, global comments are the correspondence, categories are departments, and `_node_support` holds the
 working card: `nid` (unique, FK `ON DELETE CASCADE`), `aid` (`0` = unassigned), `state` (`<= 2`), `prio`
-(`<= 3`), `version`, `activity`; indexes `queue (state, prio, activity, id)`, `admin (aid, state, activity, id)`.
+(`<= 3`), `version`, `activity`; indexes `queue (state, prio DESC, activity, id)`,
+`admin (aid, state, prio DESC, activity, id)`.
 
 The state and priority maps live only in `config/node.php -> support`: `state = [staff => 0, author => 1,
 closed => 2]`, `prio = [low => 0, normal => 1, high => 2, urgent => 3]`. The class refuses (`INVALID support.*`)
@@ -3210,11 +3214,12 @@ code. Nothing syncs during a public request.
 - Changing routes require `POST` and CSRF (`checkSitePost('node')` publicly, `checkAdminPost('node')` in the panel);
   administrative `status`, `delete`, `report`, `sync` accept only `POST`, and every successful administrative
   `POST` redirects to a canonical `GET`.
-- `updateNode()`, `updateNodeStatus()`, `deleteNode()` take the expected `_nodes.version` from the `POST` body and
-  put it into the SQL condition; `updateNodeType()`, `updateNodeTypeStatus()`, `deleteNodeType()` do the same with
-  `_node_types.version`, raised by one on success.
+- `updateNode()` and `updateNodeStatus()` take the expected `_nodes.version` from the `POST` body, the panel delete
+  passes the version it reads right before `deleteNode()`, and each puts it into the SQL condition.
+  `updateNodeType()`, `updateNodeTypeStatus()`, `deleteNodeType()` do the same with `_node_types.version`, raised by
+  one on success.
 - A stale version is `409`. There is no merge, no silent version swap, no force flag and no server draft: the
-  submitted values live only in the returned form. State change and delete need the record reopened.
+  submitted values live only in the returned form. A state change needs the record reopened.
 - Type operations require `NodeContext::$manage` or `super` through the four `NodeService` methods; a type
   moderator cannot, and controllers never write `_node_types`. Published type changes are logged with the
   administrator id.
@@ -3223,9 +3228,9 @@ code. Nothing syncs during a public request.
 
 ### Public routes
 
-`modules/node/index.php` answers the closed map of `getNodeOps()`: `''` and `view` (`GET`, `HEAD`), `add` (`GET`,
-`HEAD`, `POST`), `asset` (`GET`, `HEAD`), `report` (`POST`), plus `support` (`POST`) for a `support`
-type. A pending configuration journal holding the type answers `503` (`Retry-After: 60`) before `op`, method or
+`modules/node/index.php` answers the closed map of `getNodeOps()`: `''` (`GET`, `HEAD`, `POST` of the view switch),
+`view` (`GET`, `HEAD`), `add` (`GET`, `HEAD`, `POST`), `asset` (`GET`, `HEAD`), `report` (`POST`), plus `support`
+(`POST`) for a `support` type. A pending configuration journal holding the type answers `503` (`Retry-After: 60`) before `op`, method or
 type are examined. Unknown `op` is `404`, wrong method `405` with `Allow`, `cat`/`page`/`id` must be positive up
 to 4294967295, an unknown or (for this visitor) disabled type is `404`. `NodeException` codes map to `404`,
 `403`, `422`, `409`, `429` (`NOTFOUND`, `DENIED`, `INVALID`, `CONFLICT`, `LIMITED`), else `500`; pages show a safe
@@ -3266,8 +3271,8 @@ An address under `uploads/` reaches the light path of `index.php` (`core/stream.
   `<homeurl>/uploads/check.txt` and judges the body. Only `closed` passes; `open` (the marker served, whatever the
   status) or `unknown` (no answer, no http(s) site address) is `INVALID directory` and the type stays off.
 - A type is created only over an empty directory or one holding empty directories alone (hidden files, previews and
-  thumbnails are user files). Deleting a type re-checks all material states, categories and files and never
-  removes the directory.
+  thumbnails are user files). Deleting a type re-checks all material states, categories and files, then
+  removes the directory when it holds nothing but empty directories.
 - `op=asset&id=<id>`: the id is resolved by `NodeQuery::getNodeAsset()` (resource, material, route type, category
   right, extension scope, active role, one statement) into an immutable `NodeAsset`; no path, name, MIME or URL
   comes from the request. A local `src` is canonical and must resolve by `realpath()` inside `uploads/node/<type>`,
@@ -3284,7 +3289,7 @@ An address under `uploads/` reaches the light path of `index.php` (`core/stream.
 - Resources have no rights of their own: they inherit material state, main-category read right and extension
   limits.
 - `getFileStream(string $path, string $name, string $mime = 'application/octet-stream', bool $inline = false,
-  bool $cached = false, ?callable $start = null): void` gets an authorized canonical path only and runs no SQL.
+  string $cache = 'none', ?callable $start = null): never` gets an authorized canonical path only and runs no SQL.
   `inline` works only for a closed list of raster image, audio and video types; everything else is an
   `application/octet-stream` attachment with `nosniff`. Access is re-checked before every `304`. `Range` only on
   `GET`: one satisfiable range `206`, bad `416`, several ranges or a mismatching `If-Range` a full `200`.
@@ -3404,7 +3409,7 @@ deepest existing part plus the rest, lower case on Windows) to handle with a nes
 self-blocks. A directory below an area takes the area root first, so `Upload` and `FileManager` wait for the holder
 of a type root. An area is a folder of `UPLOADS_DIR`, and below `NODE_DIR` the folder of one type, so the writers of
 two types never wait for each other and the root of the types is never locked. Filesystem work is not transactional: an unbound upload stays with its owner,
-sources are never deleted before the links commit, and guards are never removed. A file whose last row a write
+and sources are never deleted before the links commit. A file whose last row a write
 removed is deleted after that write commits, under the lock of the type root; a removal that fails is logged and
 never undoes the write.
 
@@ -3433,23 +3438,24 @@ marked `release` below belong to the group `composer test:fast` leaves out and `
 |---|---:|---|---|
 | `NodeModelTest` | 20 | `node_probe.php` | models, state matrix, context, class maps, schema install and update |
 | `NodeQueryTest` | 25 | `node_probe.php query` | reader API, access, paging, targets, tree, sitemap, budgets, context |
-| `NodeConfigTest` | 17 | `node_probe.php service` | type writes, versions, import, commit crash, restore, race |
-| `NodeServiceTest` | 29 | `node_probe.php material` | material writes, moves, sets, locks, counters, reports, delayed publication |
+| `NodeConfigTest` | 19 | `node_probe.php service` | type writes, versions, import, commit crash, restore, race |
+| `NodeServiceTest` | 34 | `node_probe.php material` | material writes, moves, sets, locks, counters, reports, delayed publication |
 | `NodeRouteTest` | 16 | `route_probe.php` | public and admin HTTP, cache, files, the view preparer, the stage files, the constants |
 | `NodeRouteFormTest` | 9 | `route_probe.php secure` | form rules: upload right, write window, captcha, categories, links, notice, import |
 | `NodeRouteListTest` | 14 | `route_probe.php tree`, `modes`, `head` | tree, view modes, the views of a type, the part of an htmx request, the search hints; the list header with its links, counts and their cache |
 | `NodeRouteSeoTest` | 9 | `route_probe.php seo` | canonical addresses, retired addresses, the feed with its title, link, date, 304 and closed category |
-| `NodeSupportTest` | 13 | `route_probe.php support` | comments on Node, private requests, card, mail |
+| `NodeSupportTest` | 14 | `route_probe.php support` | comments on Node, private requests, card, mail |
 | `NodeSyncTest` | 10 | `route_probe.php sync` | source form, `op=sync`, `nodesync`, scripted transport |
-| `NodeIntegTest` | 14 | `route_probe.php integ` | rating, favorites, poll, home, search, RSS, sitemap, blocks |
+| `NodeEventTest` | 7 | `route_probe.php event` | the extension `event`: forms, refusals, upcoming list and archive, statement budget |
+| `NodeIntegTest` | 16 | `route_probe.php integ` | rating, favorites, poll, home, search, RSS, sitemap, blocks |
 | `NodeGuardTest` | 10 | `route_probe.php guard` | output escaping, favorites with points, poll right |
 | `NodeIntegrityTest` | 7 | `route_probe.php intact` | rows left by real requests, checked by SQL |
 | `NodeProfileTest` | 14 | `install_probe.php`, `release` but the three static | `setup.php` stop by stop and part by part, its refusals, the sixteen profiles; panel and public walk |
-| `UpdateSiteTest` | 9 | `install_probe.php update`, `release` | data update of `tests/Fixtures/update62` and `update62early` by `update.php` over HTTP |
-| `Update{Config,Mails,Setup}Test` | 6, 4, 10 | `update_probe.php config`/`mails`/`setup`; Config and Mails `release` | settings carry-over, newsletter, registry, both preflights |
+| `UpdateSiteTest` | 14 | `install_probe.php update`, `release` | data update of `tests/Fixtures/update62` and `update62early` by `update.php` over HTTP |
+| `Update{Config,Mails,Setup}Test` | 6, 4, 14 | `update_probe.php config`/`mails`/`setup`; Config and Mails `release` | settings carry-over, newsletter, registry, both preflights |
 | `Update{Points,Ratings,Fields}Test` | 6, 8, 9 | `update_probe.php` (`points`)/`ratings`/`fields`, `release` | data update units |
 | `PointTest`, `RatingTest` | 20, 18 | `point_probe.php`, `rating_probe.php` | the classes |
-| `PointOwnersTest`, `RatingOwnersTest` | 7, 5 | static | owner wiring, labels in six locales |
+| `PointOwnersTest`, `RatingOwnersTest` | 8, 5 | static | owner wiring, labels in six locales |
 | `FieldTest`, `FieldViewTest` | 10, 6 | static; `contract_probe.php fieldpost` | `Field`, its form and view outputs |
 | `FeedTest` | 21 | static; `contract_probe.php rssview` | RSS/Atom to Markdown, scripted DNS/HTTP rules |
 
@@ -3472,7 +3478,7 @@ stand's database, `config/`, `storage/` and `uploads/` are never written.
   with a recording extension, children `mtree`, `mcrash`, `mlink`, `mpub`, `mpubcrash`, `msched`, `mupload`,
   `mcomm`, `mdelete` for races, crashes, upload rights and comments.
 - `route_probe.php <scratch> [mode]`: one database from `table.sql`, scratch configuration with the probe types,
-  scratch uploads with release guards, the real `index.php` and `admin.php` behind `php -S` with
+  scratch uploads without guard files, the real `index.php` and `admin.php` behind `php -S` with
   `tests/Support/route_web.php` as router (visitor from the header `X-Probe-Who`, honoured only there). Modes:
   none (lists, view, attach, admin), `support`, `sync`, `event`, `integ`, `guard`, `intact`, `secure`, `tree`, `modes`,
   `seo`, `head`; children `view`, `comments`, `ext`, `syncext`, `eventext`, `integext`, `guardext`, `treeext`,
@@ -3481,7 +3487,7 @@ stand's database, `config/`, `storage/` and `uploads/` are never written.
 - `install_probe.php <scratch> [keep | fail | update <dump> <config-dir-or-revision> <prefix> [<snapshot>]]`
   serves a copy of the tracked tree (without `docs`, `tests`, `tools`) with two `php -S` instances, so the
   directory check of type activation reaches a free server. `keep` stays up until `stop`; `fail` plants a user
-  file in `uploads/jokes`; `update` loads an old dump and runs `update.php` over HTTP. The installation walks
+  file in `uploads/node/jokes`; `update` loads an old dump and runs `update.php` over HTTP. The installation walks
   `setup.php` as a browser does: the token from the hidden field of the first page, every POST with `token`, `stop`
   and `go`, the parts with `go=part` until `more` is false.
   `SLAED_PROBE_DB=host|user|password` points it at another server.

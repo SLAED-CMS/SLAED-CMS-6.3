@@ -41,19 +41,21 @@ function categories(): void {
 
 function fix(): void {
     global $db, $afile;
-    $modul = getVar('post', 'modul', 'var', 'forum');
-    if (!in_array($modul, getCategoryModules(), true)) $modul = 'forum';
+    $modul = getVar('post', 'modul', 'var', '');
+    if (!in_array($modul, getCategoryModules(), true)) $modul = '';
     $warn = !checkAdminPost('categories');
     if (!$warn) {
-        $result = $db->getSqlQuery('SELECT id FROM '.PREFIX_DB.'_categories WHERE modul = :modul ORDER BY ordern ASC', ['modul' => $modul]);
-        $ordern = 0;
-        while ([$id] = $db->getSqlRow($result)) {
-            $ordern++;
-            $db->getSqlQuery('UPDATE '.PREFIX_DB.'_categories SET ordern = :ordern WHERE id = :id', ['ordern' => $ordern, 'id' => $id]);
+        foreach ($modul ? [$modul] : getCategoryModules() as $mod) {
+            $result = $db->getSqlQuery('SELECT id FROM '.PREFIX_DB.'_categories WHERE modul = :modul ORDER BY ordern ASC', ['modul' => $mod]);
+            $ordern = 0;
+            while ([$id] = $db->getSqlRow($result)) {
+                $ordern++;
+                $db->getSqlQuery('UPDATE '.PREFIX_DB.'_categories SET ordern = :ordern WHERE id = :id', ['ordern' => $ordern, 'id' => $id]);
+            }
+            deleteCategoryMap($mod);
         }
-        deleteCategoryMap($modul);
     }
-    setRedirect($afile.'.php?name=categories&modul='.$modul, false, 302, $warn ? _TOKENMISS : _SUCCSAVE, $warn);
+    setRedirect($afile.'.php?name=categories'.($modul ? '&modul='.$modul : ''), false, 302, $warn ? _TOKENMISS : _SUCCSAVE, $warn);
 }
 
 function add(): void {
