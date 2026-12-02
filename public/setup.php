@@ -350,6 +350,16 @@ function setSetupJson(array $data): never {
     exit;
 }
 
+# The failed rows of the server stop as plain text, as the templates compile into storage/ and every page of the installer renders empty while PHP cannot write it
+function setSetupText(): never {
+    $rows = array_filter(getSetupChecks(), fn(array $v): bool => $v['is_fail']);
+    while (ob_get_level() > 0) ob_end_clean();
+    header('Content-Type: text/plain; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo _SETUP_TITLE."\n\n".implode("\n", array_map(fn(array $v): string => $v['text'].' — '.$v['note'], $rows))."\n";
+    exit;
+}
+
 # Run the next part before the core: the configuration or one group of statements of the schema; the administrator and the sitemap parts boot the core below
 function setSetupRun(array $state): array {
     $part = getSetupNext($state);
@@ -671,4 +681,5 @@ require_once BASE_DIR.'/admin/lang/'.$slang.'.php';
 $tpl = new Template('admin');
 if (checkSetupDone($setup)) setSetupShut();
 elseif (getSetupVar('post', 'go', 'var') === 'part') setSetupJson(setSetupRun($setup));
+elseif (!is_dir(BASE_DIR.'/storage') || !is_writable(BASE_DIR.'/storage')) setSetupText();
 else setSetupStep($setup);

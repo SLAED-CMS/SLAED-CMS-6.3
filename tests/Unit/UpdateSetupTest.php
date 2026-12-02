@@ -185,6 +185,24 @@ final class UpdateSetupTest extends TestCase
         $this->assertSame([], array_values(array_intersect($own[1], $core)), 'setup.php declares a function the core declares');
     }
 
+    # The templates compile into storage/, so while PHP cannot write it the installer answers its failed server rows as text before the first page renders
+    #[Test]
+    public function theInstallerSpeaksWithoutTemplates(): void
+    {
+        $code = (string)file_get_contents(dirname(__DIR__, 2).'/public/setup.php');
+        $from = strpos($code, 'function setSetupText(): never {');
+        $this->assertNotFalse($from, 'The installer lost its answer without templates');
+        $body = substr($code, $from, strpos($code, "\n}\n", $from) - $from);
+        $this->assertStringContainsString('getSetupChecks()', $body, 'The text answer no longer lists the failed rows of the server stop');
+        $this->assertStringNotContainsString('$tpl', $body, 'The text answer renders a template');
+        $tail = substr($code, (int)strpos($code, "\nif (checkSetupDone(\$setup))"));
+        $at = array_map(fn($v) => strpos($tail, $v), ['checkSetupDone(', "is_writable(BASE_DIR.'/storage')) setSetupText();", 'setSetupStep($setup);']);
+        $this->assertNotContains(false, $at, 'The flow of the installer lost a branch');
+        $sorted = $at;
+        sort($sorted);
+        $this->assertSame($sorted, $at, 'The installer renders a page before it asks whether storage/ is writable');
+    }
+
     # A repeat after the mark modules reads the _modules table of 6.2 no more: forum, which the owner switched on between the runs, stays on, the rights stay names
     # The answer says the switches were carried by the first run
     #[Test]
